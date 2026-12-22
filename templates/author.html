@@ -1,0 +1,535 @@
+{% extends "base.html" %}
+{% block content %}
+  {% set is_new = request.query_params.get('chapter_id') == '' %}
+  {% set current_font = 'garamond' if is_new else (active_chapter.font_key if active_chapter else 'garamond') %}
+
+  <section class="grid two-col">
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2>Author Chapter Studio</h2>
+          <p class="muted">Switch chapters, pick a manuscript font, and save to <code>data/store.json</code>.</p>
+        </div>
+        <a href="/author?chapter_id=" class="ghost-btn">+ New Chapter</a>
+      </div>
+
+      <div class="chapter-tabs">
+        {% for ch in chapters %}
+          <a
+            href="/author?chapter_id={{ ch.id }}"
+            class="chapter-chip {% if not is_new and active_chapter and ch.id == active_chapter.id %}active{% endif %}"
+          >
+            {{ ch.title }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <form method="post" action="/chapters/save" class="stack">
+        <input
+          type="hidden"
+          name="chapter_id"
+          value="{{ '' if is_new else (active_chapter.id if active_chapter else '') }}"
+        />
+        <div class="row-inputs">
+          <select name="book_id">
+            {% for b in books %}
+              <option
+                value="{{ b.id }}"
+                {% if not is_new and active_chapter and active_chapter.book_id == b.id %}selected{% endif %}
+              >
+                {{ b.title }}
+              </option>
+            {% endfor %}
+          </select>
+          <select id="font-select" name="font_key">
+            {% for key, label in font_options %}
+              <option value="{{ key }}" {% if current_font == key %}selected{% endif %}>
+                {{ label }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <input
+          type="text"
+          name="title"
+          placeholder="Chapter title"
+          value="{{ '' if is_new else (active_chapter.title if active_chapter else '') }}"
+          required
+        />
+        <textarea
+          id="chapter-editor"
+          name="body"
+          rows="12"
+          class="chapter-editor font-{{ current_font }}"
+          placeholder="Write your chapter here..."
+        >{{ '' if is_new else (active_chapter.body if active_chapter else '') }}</textarea>
+        <button type="submit">Save Chapter</button>
+      </form>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <h2>Character &amp; Place Name Generator</h2>
+        <form method="post" action="/generators" class="stack">
+          <div class="row-inputs">
+            <select name="kind">
+              <option value="character" {% if gen_kind == "character" %}selected{% endif %}>Character Names</option>
+              <option value="place" {% if gen_kind == "place" %}selected{% endif %}>Place Names</option>
+            </select>
+            <select name="vibe">
+              <option value="fantasy" {% if gen_vibe == "fantasy" %}selected{% endif %}>Dark / High Fantasy</option>
+              <option value="whimsy" {% if gen_vibe == "whimsy" %}selected{% endif %}>Pastel Whimsy</option>
+              <option value="pressroom" {% if gen_vibe == "pressroom" %}selected{% endif %}>Pressroom / Literary</option>
+            </select>
+            <select name="count">
+              <option value="5">5</option>
+              <option value="8">8</option>
+              <option value="12">12</option>
+            </select>
+          </div>
+          <button type="submit">Generate Names</button>
+        </form>
+        {% if generated_names %}
+          <ul class="name-list">
+            {% for name in generated_names %}
+              <li>{{ name }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+     <div id="map-visualizer" class="card">
+        <div class="section-head">
+          <div>
+            <h2>Realm Map Visualizer</h2>
+            <p class="muted small">Procedural heightmap, rivers, ridge peaks &amp; woodland clusters.</p>
+          </div>
+          <button type="button" class="ghost-btn" id="download-map-btn">Export PNG</button>
+        </div>
+
+        <form method="post" action="/map/generate" class="stack">
+          <input type="text" name="region_name" value="{{ map_spec.region_name }}" placeholder="Region name" required />
+          <div class="row-inputs">
+            <select name="style">
+              <option value="fantasy" {% if map_spec.style == "fantasy" %}selected{% endif %}>Field Notes / Fantasy</option>
+              <option value="whimsy" {% if map_spec.style == "whimsy" %}selected{% endif %}>Pastel Archipelago</option>
+              <option value="pressroom" {% if map_spec.style == "pressroom" %}selected{% endif %}>Pressroom Survey</option>
+            </select>
+            <input type="number" name="seed" value="{{ map_spec.seed }}" min="0" max="99999" placeholder="Seed (0=random)" />
+          </div>
+          <button type="submit">Generate Map</button>
+        </form>
+
+        <div class="map-frame">
+          <canvas
+            id="realm-map"
+            width="920"
+            height="500"
+            data-seed="{{ map_spec.seed }}"
+            data-style="{{ map_spec.style }}"
+            data-region="{{ map_spec.region_name }}"
+            data-landmarks="{{ map_spec.landmarks | join('|') }}"
+          ></canvas>
+          <div class="small muted map-caption">
+            <strong>{{ map_spec.region_name }}</strong> · Seed #{{ map_spec.seed }} · {{ map_spec.landmarks | join(" · ") }}
+          </div>
+        </div>
+      </div>
+
+      <script>
+        (() => {
+          const canvas = document.getElementById("realm-map");
+          if (!canvas) return;
+          const ctx = canvas.getContext("2d");
+          const W = canvas.width;
+          const H = canvas.height;
+
+          let seed = (Number(canvas.dataset.seed || "409") || 409) >>> 0;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+
+          // Value noise + fBM for organic continents & elevation
+          const gridN = 28;
+          const baseGrid = Array.from({ length: gridN * gridN }, () => rand());
+          const sampleGrid = (gx, gy) => {
+            const x = ((gx % gridN) + gridN) % gridN;
+            const y = ((gy % gridN) + gridN) % gridN;
+            return baseGrid[y * gridN + x];
+          };
+          const smoothstep = (t) => t * t * (3 - 2 * t);
+          const valueNoise = (x, y) => {
+            const x0 = Math.floor(x), y0 = Math.floor(y);
+            const fx = smoothstep(x - x0), fy = smoothstep(y - y0);
+            const v00 = sampleGrid(x0, y0), v10 = sampleGrid(x0 + 1, y0);
+            const v01 = sampleGrid(x0, y0 + 1), v11 = sampleGrid(x0 + 1, y0 + 1);
+            const top = v00 + (v10 - v00) * fx;
+            const bot = v01 + (v11 - v01) * fx;
+            return top + (bot - top) * fy;
+          };
+          const fbm = (x, y, octaves = 4) => {
+            let val = 0, amp = 0.5, freq = 1, norm = 0;
+            for (let i = 0; i < octaves; i++) {
+              val += valueNoise(x * freq, y * freq) * amp;
+              norm += amp;
+              amp *= 0.5;
+              freq *= 2.05;
+            }
+            return val / norm;
+          };
+
+          const style = canvas.dataset.style || "fantasy";
+          const themes = {
+            fantasy: {
+              seaBg: "#d8e2e3",
+              ripple: "rgba(92, 118, 126, 0.22)",
+              land: "#ead8b1",
+              landHigh: "#dfd0ad",
+              forest: "#6f8a5b",
+              forestDark: "#4c633f",
+              ink: "#3a332b",
+              frame: "#b89f6b",
+            },
+            whimsy: {
+              seaBg: "#dce8f5",
+              ripple: "rgba(116, 132, 178, 0.22)",
+              land: "#f6e8f2",
+              landHigh: "#ebd7ea",
+              forest: "#7ea38e",
+              forestDark: "#587867",
+              ink: "#463452",
+              frame: "#c6a8d4",
+            },
+            pressroom: {
+              seaBg: "#e3dfd5",
+              ripple: "rgba(70, 66, 60, 0.16)",
+              land: "#f9f4e8",
+              landHigh: "#efe7d6",
+              forest: "#667562",
+              forestDark: "#455243",
+              ink: "#221f1c",
+              frame: "#8a7f6d",
+            },
+          };
+          const pal = themes[style] || themes.fantasy;
+
+          // 1. Sea wash + shoreline contour rings
+          ctx.fillStyle = pal.seaBg;
+          ctx.fillRect(0, 0, W, H);
+
+          const padX = 44, padY = 34;
+          const mapW = W - padX * 2, mapH = H - padY * 2;
+          const cell = 6;
+          const cols = Math.ceil(mapW / cell);
+          const rows = Math.ceil(mapH / cell);
+          const elev = new Float32Array(cols * rows);
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const nx = c / cols, ny = r / rows;
+              const dx = (nx - 0.5) * 2, dy = (ny - 0.5) * 2;
+              const edgeFalloff = Math.max(0, 1 - (dx * dx * 0.72 + dy * dy * 0.85));
+              const h = fbm(nx * 5.2, ny * 5.2, 4) * (0.55 + 0.65 * edgeFalloff);
+              elev[r * cols + c] = h;
+            }
+          }
+
+          const threshold = 0.44;
+
+          // Subtle coastal contour bands in water
+          for (const band of [threshold - 0.06, threshold - 0.025]) {
+            ctx.fillStyle = pal.ripple;
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                if (elev[r * cols + c] >= band) {
+                  ctx.fillRect(padX + c * cell, padY + r * cell, cell + 0.5, cell + 0.5);
+                }
+              }
+            }
+          }
+
+          // 2. Landmass fill
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const h = elev[r * cols + c];
+              if (h >= threshold) {
+                ctx.fillStyle = h > 0.58 ? pal.landHigh : pal.land;
+                ctx.fillRect(padX + c * cell, padY + r * cell, cell + 0.5, cell + 0.5);
+              }
+            }
+          }
+
+          // 3. Coastline ink stroke
+          ctx.strokeStyle = pal.ink;
+          ctx.lineWidth = 1.25;
+          for (let r = 1; r < rows - 1; r++) {
+            for (let c = 1; c < cols - 1; c++) {
+              const isLand = elev[r * cols + c] >= threshold;
+              if (!isLand) continue;
+              const x = padX + c * cell, y = padY + r * cell;
+              if (elev[r * cols + (c - 1)] < threshold) {
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + cell); ctx.stroke();
+              }
+              if (elev[r * cols + (c + 1)] < threshold) {
+                ctx.beginPath(); ctx.moveTo(x + cell, y); ctx.lineTo(x + cell, y + cell); ctx.stroke();
+              }
+              if (elev[(r - 1) * cols + c] < threshold) {
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + cell, y); ctx.stroke();
+              }
+              if (elev[(r + 1) * cols + c] < threshold) {
+                ctx.beginPath(); ctx.moveTo(x, y + cell); ctx.lineTo(x + cell, y + cell); ctx.stroke();
+              }
+            }
+          }
+
+          // 4. Rivers flowing downhill from high inland cells to sea
+          const landCells = [];
+          for (let r = 2; r < rows - 2; r++) {
+            for (let c = 2; c < cols - 2; c++) {
+              if (elev[r * cols + c] > 0.62) landCells.push([c, r]);
+            }
+          }
+          ctx.strokeStyle = style === "fantasy" ? "#5d8291" : "#6c92ad";
+          ctx.lineCap = "round";
+          for (let k = 0; k < Math.min(3, landCells.length); k++) {
+            let [c, r] = landCells[Math.floor(rand() * landCells.length)];
+            ctx.beginPath();
+            ctx.moveTo(padX + c * cell, padY + r * cell);
+            for (let step = 0; step < 90; step++) {
+              let best = [c, r], bestH = elev[r * cols + c];
+              for (const [dc, dr] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]) {
+                const nc = c + dc, nr = r + dr;
+                if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+                const nh = elev[nr * cols + nc] + (rand() - 0.5) * 0.02;
+                if (nh < bestH) { bestH = nh; best = [nc, nr]; }
+              }
+              c = best[0]; r = best[1];
+              ctx.lineWidth = Math.min(3.2, 1.1 + step * 0.025);
+              ctx.lineTo(padX + c * cell, padY + r * cell);
+              if (bestH < threshold) break;
+            }
+            ctx.stroke();
+          }
+
+          // 5. Shaded mountain ridges on highest terrain
+          const drawPeak = (x, y, w, h) => {
+            ctx.beginPath();
+            ctx.moveTo(x - w / 2, y);
+            ctx.lineTo(x, y - h);
+            ctx.lineTo(x + w / 2, y);
+            ctx.closePath();
+            ctx.fillStyle = pal.land;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x, y - h);
+            ctx.lineTo(x + w / 2, y);
+            ctx.lineTo(x + w * 0.08, y);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(58, 51, 43, 0.24)";
+            ctx.fill();
+            ctx.strokeStyle = pal.ink;
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+          };
+
+          for (let i = 0; i < 65; i++) {
+            const c = 2 + Math.floor(rand() * (cols - 4));
+            const r = 2 + Math.floor(rand() * (rows - 4));
+            if (elev[r * cols + c] > 0.65) {
+              const x = padX + c * cell, y = padY + r * cell;
+              drawPeak(x, y, 18 + rand() * 14, 20 + rand() * 18);
+            }
+          }
+
+          // 6. Woodland canopy clusters on mid-elevation land
+          for (let i = 0; i < 95; i++) {
+            const c = 2 + Math.floor(rand() * (cols - 4));
+            const r = 2 + Math.floor(rand() * (rows - 4));
+            const h = elev[r * cols + c];
+            if (h >= threshold + 0.03 && h <= 0.63) {
+              const x = padX + c * cell, y = padY + r * cell;
+              ctx.fillStyle = rand() > 0.45 ? pal.forest : pal.forestDark;
+              ctx.beginPath();
+              ctx.arc(x, y, 4.5 + rand() * 3.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = pal.ink;
+              ctx.lineWidth = 0.6;
+              ctx.stroke();
+            }
+          }
+
+          // 7. Landmark pins & crisp serif labels
+          const labels = (canvas.dataset.landmarks || "").split("|").filter(Boolean);
+          ctx.font = "600 18px Georgia, 'Times New Roman', serif";
+          ctx.textBaseline = "middle";
+          labels.forEach((label, idx) => {
+            const c = Math.floor(cols * (0.25 + ((idx * 0.23 + rand() * 0.1) % 0.52)));
+            const r = Math.floor(rows * (0.25 + ((idx * 0.31 + rand() * 0.12) % 0.5)));
+            const x = padX + c * cell, y = padY + r * cell;
+            ctx.fillStyle = pal.ink;
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = pal.land;
+            ctx.lineWidth = 3;
+            ctx.strokeText(label, x + 10, y);
+            ctx.fillText(label, x + 10, y);
+          });
+
+          // 8. Double border frame
+          ctx.strokeStyle = pal.frame;
+          ctx.lineWidth = 8;
+          ctx.strokeRect(10, 10, W - 20, H - 20);
+          ctx.strokeStyle = pal.ink;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(18, 18, W - 36, H - 36);
+
+          document.getElementById("download-map-btn")?.addEventListener("click", () => {
+            const link = document.createElement("a");
+            link.download = `${(canvas.dataset.region || "realm-map").toLowerCase().replace(/\s+/g, "-")}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+          });
+        })();
+      </script>
+      
+        <div class="map-frame">
+          <svg
+            id="realm-map"
+            viewBox="0 0 560 260"
+            role="img"
+            aria-label="{{ map_spec.region_name }} map"
+            data-seed="{{ map_spec.seed }}"
+            data-style="{{ map_spec.style }}"
+            data-landmarks="{{ map_spec.landmarks | join('|') }}"
+          ></svg>
+          <div class="small muted map-caption">
+            <strong>{{ map_spec.region_name }}</strong> · Seed #{{ map_spec.seed }} · {{ map_spec.landmarks | join(" · ") }}
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Draft Soundtrack</h2>
+        <form method="post" action="/soundtrack" class="stack">
+          <input type="text" name="mood_label" placeholder="Mood label" />
+          <input type="url" name="external_url" placeholder="https://open.spotify.com/playlist/..." required />
+          <button type="submit">Attach Playlist</button>
+        </form>
+        {% if embed_url %}
+          <p class="small muted">{{ soundtrack.mood_label }}</p>
+          <iframe
+            src="{{ embed_url }}"
+            width="100%"
+            height="152"
+            frameborder="0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+          ></iframe>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      const fontSelect = document.getElementById("font-select");
+      const editor = document.getElementById("chapter-editor");
+      if (fontSelect && editor) {
+        fontSelect.addEventListener("change", () => {
+          editor.classList.remove("font-garamond", "font-press", "font-clean", "font-draft");
+          editor.classList.add("font-" + fontSelect.value);
+        });
+      }
+
+      const svg = document.getElementById("realm-map");
+      if (!svg) return;
+
+      let s = Number(svg.dataset.seed || "409") || 409;
+      const rand = () => {
+        s = (s * 1664525 + 1013904223) % 4294967296;
+        return s / 4294967296;
+      };
+
+      const smoothClosed = (pts, iterations = 2) => {
+        let cur = pts.slice();
+        for (let it = 0; it < iterations; it++) {
+          const next = [];
+          for (let i = 0; i < cur.length; i++) {
+            const a = cur[i];
+            const b = cur[(i + 1) % cur.length];
+            next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+            next.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+          }
+          cur = next;
+        }
+        return cur;
+      };
+
+      const palettes = {
+        whimsy: { water: "#e7eef8", land: "#f7e9f4", contour: "#cbb2d6", ink: "#4a3556" },
+        pressroom: { water: "#e6e1d6", land: "#fbf7ee", contour: "#c7beae", ink: "#24201c" },
+        fantasy: { water: "#141f29", land: "#332a22", contour: "#6e5a3b", ink: "#e8cf9c" },
+      };
+      const palette = palettes[svg.dataset.style] || palettes.pressroom;
+
+      const basePts = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2;
+        const rx = 135 + (rand() - 0.5) * 65;
+        const ry = 62 + (rand() - 0.5) * 26;
+        basePts.push([280 + Math.cos(angle) * rx, 132 + Math.sin(angle) * ry]);
+      }
+
+      const coast = smoothClosed(basePts, 2);
+      const pathD = "M " + coast.map((p, i) => `${i === 0 ? "" : "L "}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ") + " Z";
+
+      const innerCoast = smoothClosed(
+        basePts.map(([x, y]) => [280 + (x - 280) * 0.72, 132 + (y - 132) * 0.72]),
+        2
+      );
+      const innerD = "M " + innerCoast.map((p, i) => `${i === 0 ? "" : "L "}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ") + " Z";
+
+      const grid = [];
+      for (let x = 70; x < 560; x += 70) {
+        grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="260" stroke="${palette.ink}" opacity="0.08" stroke-width="1" />`);
+      }
+      for (let y = 52; y < 260; y += 52) {
+        grid.push(`<line x1="0" y1="${y}" x2="560" y2="${y}" stroke="${palette.ink}" opacity="0.08" stroke-width="1" />`);
+      }
+
+      const labels = (svg.dataset.landmarks || "").split("|").filter(Boolean);
+      const pins = labels.map((label, idx) => {
+        const angle = (idx / Math.max(labels.length, 1)) * Math.PI * 2 + 0.4;
+        const px = 280 + Math.cos(angle) * (55 + rand() * 52);
+        const py = 132 + Math.sin(angle) * (24 + rand() * 24);
+        const anchorRight = px > 390;
+        return `
+          <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${palette.ink}" />
+          <text
+            x="${(px + (anchorRight ? -8 : 8)).toFixed(1)}"
+            y="${(py + 4).toFixed(1)}"
+            text-anchor="${anchorRight ? "end" : "start"}"
+            font-size="11.5"
+            font-weight="600"
+            fill="${palette.ink}"
+          >${label}</text>
+        `;
+      }).join("");
+
+      svg.innerHTML = `
+        <rect width="560" height="260" rx="12" fill="${palette.water}" />
+        ${grid.join("")}
+        <path d="${pathD}" fill="${palette.land}" stroke="${palette.ink}" stroke-width="2" />
+        <path d="${innerD}" fill="none" stroke="${palette.contour}" stroke-dasharray="5 4" stroke-width="1.2" />
+        ${pins}
+        <g transform="translate(515, 44)" fill="${palette.ink}" opacity="0.85">
+          <circle cx="0" cy="0" r="14" fill="none" stroke="${palette.ink}" stroke-width="1" />
+          <polygon points="0,-12 3,0 0,-3 -3,0" />
+          <text x="0" y="24" text-anchor="middle" font-size="9">N</text>
+        </g>
+      `;
+    })();
+  </script>
+{% endblock %}

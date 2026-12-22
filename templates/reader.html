@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="card">
+    <div class="section-head">
+      <div>
+        <h2>Reader Bookshelf</h2>
+        <p class="muted">Drag spines left/right or across TBR, Reading, and Read. Use the tray below to reread or recommend.</p>
+      </div>
+      <form method="post" action="/books" class="inline-form">
+        <input type="text" name="title" placeholder="Book title" required />
+        <input type="text" name="author" placeholder="Author" required />
+        <input type="text" name="cover_artist" placeholder="Cover artist" />
+        <button type="submit">Add Book</button>
+      </form>
+    </div>
+
+    {% for label, status_val, entries in [
+      ("TBR Shelf", "tbr", tbr_books),
+      ("Currently Reading", "reading", reading_books),
+      ("Already Read", "read", read_books)
+    ] %}
+      <div class="shelf-tier">
+        <div class="shelf-tier-label">{{ label }} ({{ entries | length }})</div>
+        <div class="wood-rack" data-status="{{ status_val }}">
+          {% for entry in entries %}
+            <div
+              class="book-volume"
+              draggable="true"
+              data-book-id="{{ entry.book.id }}"
+              style="--spine: {{ entry.book.spine_color }}; --h: {{ entry.book.height_px }}px;"
+              title="{{ entry.book.title }} — {{ entry.book.author }}"
+            >
+              <span class="volume-title">{{ entry.book.title }}</span>
+              <span class="volume-author">{{ entry.book.author }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="wood-plank"></div>
+
+        <div class="shelf-actions-strip">
+          {% for entry in entries %}
+            <div class="action-pill">
+              <strong>{{ entry.book.title }}</strong>
+              <form method="post" action="/shelf/{{ entry.book.id }}/reread" style="display:inline;">
+                <button type="submit" class="mini-btn">
+                  Reread{% if entry.item.reread_count %} ({{ entry.item.reread_count }}){% endif %}
+                </button>
+              </form>
+              <form method="post" action="/shelf/{{ entry.book.id }}/recommend" style="display:inline;">
+                <button type="submit" class="mini-btn">
+                  {{ "Recommended ✓" if entry.item.recommended else "Recommend" }}
+                </button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="grid two-col" style="margin-top: 1.25rem;">
+    <div class="card">
+      <h2>Reader Recommendations</h2>
+      {% if not recommended_entries %}
+        <p class="muted small">No books recommended yet.</p>
+      {% endif %}
+      {% for entry in recommended_entries %}
+        <div class="rec-item">
+          <strong>{{ entry.book.title }}</strong> <span class="small muted">by {{ entry.book.author }}</span>
+          {% if entry.item.recommendation_note %}
+            <p class="small" style="margin: 0.25rem 0 0 0;">{{ entry.item.recommendation_note }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>Reading Soundtrack</h2>
+      <form method="post" action="/soundtrack" class="stack">
+        <input type="text" name="mood_label" placeholder="Mood label (e.g. Rainy harbor)" />
+        <input type="url" name="external_url" placeholder="https://open.spotify.com/playlist/..." required />
+        <button type="submit">Attach Playlist</button>
+      </form>
+      {% if embed_url %}
+        <p class="small muted">{{ soundtrack.mood_label }}</p>
+        <iframe
+          src="{{ embed_url }}"
+          width="100%"
+          height="152"
+          frameborder="0"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        ></iframe>
+      {% endif %}
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      let dragged = null;
+      document.querySelectorAll(".book-volume").forEach((el) => {
+        el.addEventListener("dragstart", () => { dragged = el; el.classList.add("dragging"); });
+        el.addEventListener("dragend", () => {
+          el.classList.remove("dragging");
+          const rack = el.closest(".wood-rack");
+          dragged = null;
+          persistOrder(el.dataset.bookId, rack?.dataset.status);
+        });
+      });
+      document.querySelectorAll(".wood-rack").forEach((rack) => {
+        rack.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          if (!dragged) return;
+          const items = [...rack.querySelectorAll(".book-volume:not(.dragging)")];
+          const after = items.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = e.clientX - (box.left + box.width / 2);
+            return offset < 0 && offset > closest.offset ? { offset, element: child } : closest;
+          }, { offset: Number.NEGATIVE_INFINITY, element: null }).element;
+          after ? rack.insertBefore(dragged, after) : rack.appendChild(dragged);
+        });
+      });
+      async function persistOrder(movedBookId, newStatus) {
+        const order = [...document.querySelectorAll(".book-volume")].map((el) => el.dataset.bookId);
+        await fetch("/shelf/reorder", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order, moved_book_id: movedBookId, status: newStatus }),
+        });
+      }
+    })();
+  </script>
+{% endblock %}

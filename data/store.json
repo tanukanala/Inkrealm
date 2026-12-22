@@ -1,0 +1,154 @@
+{
+  "theme": "pastel-whimsy",
+  "active_role": "reader",
+  "books": {
+    "b1": {
+      "id": "b1",
+      "title": "The Glass Harbor",
+      "author": "Maren Solis",
+      "cover_artist": "Devon Park",
+      "genre": "Fantasy",
+      "synopsis": "Lantern-keepers trade memories along a fogbound coast.",
+      "spine_color": "#2f4858",
+      "height_px": 196
+    },
+    "b2": {
+      "id": "b2",
+      "title": "Tea at Moonbrook",
+      "author": "Fern Tealeaf",
+      "cover_artist": "Sora Lin",
+      "genre": "Cozy Fantasy",
+      "synopsis": "A kettle that brews tomorrow's weather.",
+      "spine_color": "#7d5a7a",
+      "height_px": 176
+    },
+    "b3": {
+      "id": "b3",
+      "title": "Cinder & Brass",
+      "author": "Aldric Vane",
+      "cover_artist": "Devon Park",
+      "genre": "Dark Fantasy",
+      "synopsis": "Clockwork inquisitors hunt a stolen ledger.",
+      "spine_color": "#6e2c25",
+      "height_px": 204
+    },
+    "b-7b9e56": {
+      "id": "b-7b9e56",
+      "title": "Shatter Me",
+      "author": "Tahereh Mafi",
+      "cover_artist": null,
+      "genre": "Speculative",
+      "synopsis": "",
+      "spine_color": "#3b5b49",
+      "height_px": 207
+    }
+  },
+  "shelf_order": [
+    "b1",
+    "b2",
+    "b-7b9e56",
+    "b3"
+  ],
+  "snippets": [
+    {
+      "id": "s1",
+      "book_id": "b1",
+      "excerpt": "Every tide brought back a name the harbor had sworn to forget.",
+      "mood_tag": "rainy-coast"
+    }
+  ],
+  "shelf": {
+    "b1": {
+      "book_id": "b1",
+      "status": "tbr",
+      "position": 0,
+      "reread_count": 1,
+      "recommended": true,
+      "recommendation_note": "Great atmosphere for rainy afternoons.",
+      "rating": null,
+      "review": ""
+    },
+    "b2": {
+      "book_id": "b2",
+      "status": "tbr",
+      "position": 1,
+      "reread_count": 1,
+      "recommended": false,
+      "recommendation_note": "",
+      "rating": null,
+      "review": ""
+    },
+    "b3": {
+      "book_id": "b3",
+      "status": "read",
+      "position": 3,
+      "reread_count": 0,
+      "recommended": true,
+      "recommendation_note": "Sharp pacing and brass-punk worldbuilding.",
+      "rating": null,
+      "review": ""
+    },
+    "b-7b9e56": {
+      "book_id": "b-7b9e56",
+      "status": "reading",
+      "position": 2,
+      "reread_count": 1,
+      "recommended": false,
+      "recommendation_note": "",
+      "rating": null,
+      "review": ""
+    }
+  },
+  "chapters": [
+    {
+      "id": "c1",
+      "book_id": "b1",
+      "title": "Chapter 1: Low Tide",
+      "body": "The brass lamps along the jetty flickered whenever a skiff entered the fog.",
+      "font_key": "garamond"
+    }
+  ],
+  "covers": [
+    {
+      "id": "cv1",
+      "book_id": "b1",
+      "artist_name": "Devon Park",
+      "palette_notes": "Sea-slate, tarnished brass, warm lantern glow",
+      "image_url": "",
+      "status": "Final Proof"
+    }
+  ],
+  "map_spec": {
+    "seed": 407,
+    "style": "whimsy",
+    "region_name": "The Glass Reach",
+    "landmarks": [
+      "Starling meadow",
+      "Lanternhollow",
+      "Moss vale",
+      "Velvet meadow"
+    ]
+  },
+  "sticky_notes": [
+    {
+      "id": "n1",
+      "text": "Opening line idea: a lighthouse that only beams backward.",
+      "color": "amber"
+    },
+    {
+      "id": "n2",
+      "text": "Check whether Moonbrook is east or west of the ridge.",
+      "color": "sage"
+    }
+  ],
+  "soundtracks": {
+    "st1": {
+      "id": "st1",
+      "book_id": "b1",
+      "mood_label": "Shatter Me",
+      "external_url": "https://open.spotify.com/playlist/1ap8AuX6snAOgjFzOH1sP2?si=ytASyr4XQ7K5cpl47fBN6g",
+      "spotify_playlist_id": "1ap8AuX6snAOgjFzOH1sP2",
+      "is_primary": true
+    }
+  }
+}

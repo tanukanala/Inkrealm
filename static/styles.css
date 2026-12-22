@@ -1,0 +1,476 @@
+:root,
+:root[data-theme="pressroom"] {
+  --bg: #f6f3ec;
+  --surface: #fffdf9;
+  --surface-alt: #efe9dc;
+  --wood: #7a5233;
+  --wood-dark: #4f331d;
+  --border: #dfd8ca;
+  --text: #1f1d1a;
+  --muted: #675f55;
+  --accent: #b83a2d;
+  --accent-text: #ffffff;
+  --input-border: #c9c0b0;
+  --input-bg: #ffffff;
+}
+
+:root[data-theme="dark-fantasy"] {
+  --bg: #0f0d12;
+  --surface: #191520;
+  --surface-alt: #231c2e;
+  --wood: #3b261d;
+  --wood-dark: #1f130e;
+  --border: #352b42;
+  --text: #efe9dc;
+  --muted: #b3a593;
+  --accent: #c8963e;
+  --accent-text: #14100b;
+  --input-border: #4a3c5c;
+  --input-bg: #120f17;
+}
+
+:root[data-theme="pastel-whimsy"] {
+  --bg: #f6eff8;
+  --surface: #fffafe;
+  --surface-alt: #f3e8f8;
+  --wood: #b898b0;
+  --wood-dark: #8c6d85;
+  --border: #e3d3eb;
+  --text: #3a2d47;
+  --muted: #7a688a;
+  --accent: #9b72b0;
+  --accent-text: #ffffff;
+  --input-border: #d5bfe0;
+  --input-bg: #fdf9ff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.9rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.brand {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand-group,
+.page-nav,
+.header-actions,
+.theme-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.nav-link,
+.ghost-btn {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.nav-link.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.container {
+  max-width: 1180px;
+  margin: 1.75rem auto;
+  padding: 0 1rem;
+}
+
+.narrow {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.grid.two-col {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 900px) {
+  .grid.two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.inline-form,
+.row-inputs {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+/* Literal physical bookshelf */
+.shelf-tier {
+  margin-bottom: 1.25rem;
+}
+
+.shelf-tier-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+
+.wood-rack {
+  min-height: 215px;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
+  padding: 1rem 0.9rem 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.02));
+  border-left: 10px solid var(--wood-dark);
+  border-right: 10px solid var(--wood-dark);
+  border-radius: 8px 8px 0 0;
+  overflow-x: auto;
+}
+
+.wood-plank {
+  height: 18px;
+  background: linear-gradient(180deg, var(--wood), var(--wood-dark));
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.book-volume {
+  width: 58px;
+  height: var(--h, 188px);
+  background: var(--spine, #5c3d2e);
+  color: #fff8ee;
+  border-radius: 4px 7px 3px 3px;
+  border-left: 3px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.28);
+  padding: 0.65rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  cursor: grab;
+  user-select: none;
+  transition: transform 0.15s ease;
+}
+
+.book-volume:hover {
+  transform: translateY(-8px);
+}
+
+.book-volume.dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.volume-title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.78rem;
+  font-weight: 700;
+  overflow: hidden;
+  max-height: 120px;
+}
+
+.volume-author {
+  font-size: 0.62rem;
+  opacity: 0.85;
+  text-align: center;
+}
+
+.shelf-actions-strip {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+}
+
+.action-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font-size: 0.82rem;
+}
+
+.rec-item {
+  border-top: 1px solid var(--border);
+  padding: 0.65rem 0;
+}
+
+/* Author studio */
+.chapter-tabs {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.chapter-chip {
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.chapter-chip.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.chapter-editor {
+  width: 100%;
+  padding: 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 1.05rem;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.font-garamond {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.font-press {
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, serif;
+}
+
+.font-clean {
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.font-draft {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.98rem;
+}
+
+/* Map visualizer */
+.map-frame {
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.5rem;
+  background: var(--surface-alt);
+}
+
+#realm-map {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  height: auto;
+  border-radius: 10px;
+
+}
+
+.map-caption {
+  margin-top: 0.45rem;
+}
+
+/* Role picker & generators */
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.role-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  text-align: left;
+  padding: 1rem;
+}
+
+.name-list {
+  margin: 0.85rem 0 0;
+  padding-left: 1.2rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+/* Cover cards */
+.cover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.85rem;
+}
+
+.cover-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem;
+  background: var(--surface-alt);
+}
+
+.cover-swatch {
+  height: 150px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin-bottom: 0.55rem;
+}
+
+.cover-swatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Sticky notepad drawer */
+.sticky-drawer {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  width: 310px;
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+  display: none;
+  z-index: 40;
+}
+
+.sticky-drawer.open {
+  display: block;
+}
+
+.sticky-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.65rem;
+}
+
+.notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.sticky-note {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border-radius: 10px;
+  color: #1f1d1a;
+  font-size: 0.88rem;
+}
+
+.sticky-note p {
+  margin: 0;
+}
+
+.note-amber {
+  background: #f8e59b;
+}
+
+.note-sage {
+  background: #d6ead8;
+}
+
+.note-rose {
+  background: #f6d5de;
+}
+
+input,
+select,
+textarea,
+button {
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+}
+
+button {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  cursor: pointer;
+}
+
+.mini-btn {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.micro-btn {
+  padding: 0.1rem 0.45rem;
+  font-size: 0.8rem;
+}

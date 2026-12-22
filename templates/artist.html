@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="grid two-col">
+    <div class="card">
+      <h2>Cover Pitch &amp; Credit Board</h2>
+      <div class="cover-grid">
+        {% for cv in covers %}
+          <article class="cover-card">
+            <div class="cover-swatch">
+              {% if cv.image_url %}
+                <img src="{{ cv.image_url }}" alt="{{ cv.artist_name }} cover proof" />
+              {% else %}
+                <span>{{ cv.status }}</span>
+              {% endif %}
+            </div>
+            <strong>{{ cv.artist_name }}</strong>
+            <p class="small muted">{{ cv.palette_notes }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Log Cover Concept</h2>
+      <form method="post" action="/covers" class="stack">
+        <select name="book_id">
+          {% for b in books %}
+            <option value="{{ b.id }}">{{ b.title }} ({{ b.author }})</option>
+          {% endfor %}
+        </select>
+        <input type="text" name="artist_name" placeholder="Artist name" required />
+        <input type="text" name="palette_notes" placeholder="Color palette & composition notes" required />
+        <input type="url" name="image_url" placeholder="Optional artwork image URL" />
+        <select name="status">
+          <option value="Concept">Concept</option>
+          <option value="Rough Sketch">Rough Sketch</option>
+          <option value="Final Proof">Final Proof</option>
+        </select>
+        <button type="submit">Save Cover Credit</button>
+      </form>
+    </div>
+  </section>
+{% endblock %}

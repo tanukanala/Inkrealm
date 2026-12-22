@@ -105,7 +105,16 @@
       "book_id": "b1",
       "title": "Chapter 1: Low Tide",
       "body": "The brass lamps along the jetty flickered whenever a skiff entered the fog.",
-      "font_key": "garamond"
+      "font_key": "garamond",
+      "is_completed": false
+    },
+    {
+      "id": "c-c2dd4d",
+      "book_id": "b1",
+      "title": "Chapter 2: Stalemate at tea",
+      "body": "Solaris",
+      "font_key": "garamond",
+      "is_completed": false
     }
   ],
   "covers": [
@@ -120,16 +129,42 @@
   ],
   "map_spec": {
     "seed": 407,
-    "style": "whimsy",
+    "style": "fantasy",
     "region_name": "The Glass Reach",
-    "landmarks": [
-      "Starling meadow",
-      "Lanternhollow",
-      "Moss vale",
-      "Velvet meadow"
+    "places": [
+      {
+        "name": "Starling meadow",
+        "x": 44.9,
+        "y": 79.0
+      },
+      {
+        "name": "Lanternhollow",
+        "x": 61.7,
+        "y": 64.1
+      },
+      {
+        "name": "Moss vale",
+        "x": 49.7,
+        "y": 42.0
+      },
+      {
+        "name": "Velvet meadow",
+        "x": 76.9,
+        "y": 54.9
+      }
     ]
   },
   "sticky_notes": [
+    {
+      "id": "n-91c002",
+      "text": "Hmm",
+      "color": "rose"
+    },
+    {
+      "id": "n-4b5ec7",
+      "text": "Wow",
+      "color": "sage"
+    },
     {
       "id": "n1",
       "text": "Opening line idea: a lighthouse that only beams backward.",
@@ -140,6 +175,9 @@
       "text": "Check whether Moonbrook is east or west of the ridge.",
       "color": "sage"
     }
+  ],
+  "writing_streak_days": [
+    "2026-12-22"
   ],
   "soundtracks": {
     "st1": {

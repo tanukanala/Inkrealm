@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% block title %}Inkrealm{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,400;0,600;1,400&family=Caveat:wght@500;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;600&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Literata:ital,wght@0,400;0,600;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Nunito:wght@400;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@400;600&family=Space+Mono:wght@400;700&family=Spectral:ital,wght@0,400;0,600;1,400&family=Work+Sans:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
@@ -18,13 +24,10 @@
         </nav>
       </div>
       <div class="header-actions">
-        <button type="button" class="ghost-btn" onclick="toggleStickyDrawer()">
-          Sticky Notes ({{ sticky_notes | length if sticky_notes else 0 }})
-        </button>
         <form method="post" action="/theme" class="theme-switcher">
-          <label for="theme-select">Atmosphere</label>
+          <label for="theme-select">Theme</label>
           <select id="theme-select" name="theme" onchange="this.form.submit()">
-            {% for value, label in themes or [('pressroom', 'Pressroom Editorial'), ('dark-fantasy', 'Dark Fantasy'), ('pastel-whimsy', 'Mystical Pastel Whimsy')] %}
+            {% for value, label in themes %}
               <option value="{{ value }}" {% if theme == value %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
@@ -32,42 +35,9 @@
       </div>
     </header>
 
-    <aside id="sticky-drawer" class="sticky-drawer" aria-label="Sticky notepad">
-      <div class="sticky-drawer-head">
-        <strong>Idea Notepad</strong>
-        <button type="button" class="mini-btn" onclick="toggleStickyDrawer()">Close</button>
-      </div>
-      <form method="post" action="/notes" class="stack" style="margin-bottom: 0.75rem;">
-        <textarea name="text" rows="2" placeholder="Jot a stray line, plot hook, or reminder..." required></textarea>
-        <div class="row-inputs">
-          <select name="color">
-            <option value="amber">Amber</option>
-            <option value="sage">Sage</option>
-            <option value="rose">Rose</option>
-          </select>
-          <button type="submit">Pin Note</button>
-        </div>
-      </form>
-      <div class="notes-list">
-        {% for note in sticky_notes or [] %}
-          <div class="sticky-note note-{{ note.color }}">
-            <p>{{ note.text }}</p>
-            <form method="post" action="/notes/{{ note.id }}/delete">
-              <button type="submit" class="micro-btn">×</button>
-            </form>
-          </div>
-        {% endfor %}
-      </div>
-    </aside>
-
     <main class="container">
       {% block content %}{% endblock %}
     </main>
-
-    <script>
-      function toggleStickyDrawer() {
-        document.getElementById("sticky-drawer")?.classList.toggle("open");
-      }
-    </script>
   </body>
+  
 </html>

@@ -3,533 +3,559 @@
   {% set is_new = request.query_params.get('chapter_id') == '' %}
   {% set current_font = 'garamond' if is_new else (active_chapter.font_key if active_chapter else 'garamond') %}
 
-  <section class="grid two-col">
-    <div class="card">
-      <div class="section-head">
-        <div>
-          <h2>Author Chapter Studio</h2>
-          <p class="muted">Switch chapters, pick a manuscript font, and save to <code>data/store.json</code>.</p>
+  <!-- Top 3-Column Strip -->
+  <section class="top-strip">
+    <div id="streak-calendar" class="card picker-calendar">
+      <div class="picker-head">
+        <strong>{{ cal_info.month_label }}</strong>
+        <div class="picker-arrows">
+          <a
+            class="arrow-btn"
+            href="/author?cal_year={{ cal_info.year - 1 if cal_info.month == 1 else cal_info.year }}&cal_month={{ 12 if cal_info.month == 1 else cal_info.month - 1 }}#streak-calendar"
+            title="Previous month"
+          >&lsaquo;</a>
+          <a
+            class="arrow-btn"
+            href="/author?cal_year={{ cal_info.year + 1 if cal_info.month == 12 else cal_info.year }}&cal_month={{ 1 if cal_info.month == 12 else cal_info.month + 1 }}#streak-calendar"
+            title="Next month"
+          >&rsaquo;</a>
         </div>
-        <a href="/author?chapter_id=" class="ghost-btn">+ New Chapter</a>
       </div>
 
-      <div class="chapter-tabs">
-        {% for ch in chapters %}
-          <a
-            href="/author?chapter_id={{ ch.id }}"
-            class="chapter-chip {% if not is_new and active_chapter and ch.id == active_chapter.id %}active{% endif %}"
-          >
-            {{ ch.title }}
-          </a>
+      <div class="picker-weekdays">
+        <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+      </div>
+
+      <div class="picker-grid">
+        {% for week in cal_info.weeks %}
+          {% for day in week %}
+            {% set iso = day.isoformat() %}
+            {% set in_month = day.month == cal_info.month %}
+            {% set is_done = iso in cal_info.active_days %}
+            <form method="post" action="/streak/toggle" class="cal-cell-form">
+              <input type="hidden" name="day_iso" value="{{ iso }}" />
+              <input type="hidden" name="cal_year" value="{{ cal_info.year }}" />
+              <input type="hidden" name="cal_month" value="{{ cal_info.month }}" />
+              <button
+                type="submit"
+                class="picker-day {% if not in_month %}outside{% endif %} {% if is_done %}logged{% endif %} {% if iso == cal_info.today_iso %}is-today{% endif %}"
+                title="{{ iso }} · Streak: {{ streak_count }}d"
+              >
+                {{ day.day }}
+              </button>
+            </form>
+          {% endfor %}
         {% endfor %}
       </div>
 
-      <form method="post" action="/chapters/save" class="stack">
-        <input
-          type="hidden"
-          name="chapter_id"
-          value="{{ '' if is_new else (active_chapter.id if active_chapter else '') }}"
-        />
-        <div class="row-inputs">
-          <select name="book_id">
-            {% for b in books %}
-              <option
-                value="{{ b.id }}"
-                {% if not is_new and active_chapter and active_chapter.book_id == b.id %}selected{% endif %}
-              >
-                {{ b.title }}
-              </option>
-            {% endfor %}
-          </select>
-          <select id="font-select" name="font_key">
-            {% for key, label in font_options %}
-              <option value="{{ key }}" {% if current_font == key %}selected{% endif %}>
-                {{ label }}
-              </option>
-            {% endfor %}
-          </select>
-        </div>
-        <input
-          type="text"
-          name="title"
-          placeholder="Chapter title"
-          value="{{ '' if is_new else (active_chapter.title if active_chapter else '') }}"
-          required
-        />
-        <textarea
-          id="chapter-editor"
-          name="body"
-          rows="12"
-          class="chapter-editor font-{{ current_font }}"
-          placeholder="Write your chapter here..."
-        >{{ '' if is_new else (active_chapter.body if active_chapter else '') }}</textarea>
-        <button type="submit">Save Chapter</button>
-      </form>
+      <div class="picker-footer">
+        <a href="/author?cal_year={{ cal_info.year }}&cal_month={{ cal_info.month }}" class="picker-link">Clear</a>
+        <a href="/author#streak-calendar" class="picker-link primary">Today</a>
+      </div>
     </div>
 
-    <div class="stack">
-      <div class="card">
-        <h2>Character &amp; Place Name Generator</h2>
-        <form method="post" action="/generators" class="stack">
+    <div class="card sticky-sheet-wrap">
+      <div class="sticky-sheet">
+        <div class="sticky-tape"></div>
+        <div class="section-head compact">
+          <h3>Sticky Note</h3>
+          <span class="small muted">{{ sticky_notes | length }}</span>
+        </div>
+        <form method="post" action="/notes" class="stack">
+          <textarea name="text" rows="3" placeholder="Jot a quick plot hook or line..." required></textarea>
           <div class="row-inputs">
-            <select name="kind">
-              <option value="character" {% if gen_kind == "character" %}selected{% endif %}>Character Names</option>
-              <option value="place" {% if gen_kind == "place" %}selected{% endif %}>Place Names</option>
+            <select name="color">
+              <option value="amber">Amber</option>
+              <option value="sage">Sage</option>
+              <option value="rose">Rose</option>
             </select>
-            <select name="vibe">
-              <option value="fantasy" {% if gen_vibe == "fantasy" %}selected{% endif %}>Dark / High Fantasy</option>
-              <option value="whimsy" {% if gen_vibe == "whimsy" %}selected{% endif %}>Pastel Whimsy</option>
-              <option value="pressroom" {% if gen_vibe == "pressroom" %}selected{% endif %}>Pressroom / Literary</option>
-            </select>
-            <select name="count">
-              <option value="5">5</option>
-              <option value="8">8</option>
-              <option value="12">12</option>
-            </select>
+            <button type="submit">Pin</button>
           </div>
-          <button type="submit">Generate Names</button>
         </form>
-        {% if generated_names %}
-          <ul class="name-list">
-            {% for name in generated_names %}
-              <li>{{ name }}</li>
+        {% if sticky_notes %}
+          <div class="mini-note-feed">
+            {% for note in sticky_notes[:2] %}
+              <div class="mini-note note-{{ note.color }}">
+                <span>{{ note.text }}</span>
+                <form method="post" action="/notes/{{ note.id }}/delete">
+                  <button type="submit" class="micro-btn">×</button>
+                </form>
+              </div>
             {% endfor %}
-          </ul>
+          </div>
         {% endif %}
       </div>
+    </div>
 
-     <div id="map-visualizer" class="card">
-        <div class="section-head">
-          <div>
-            <h2>Realm Map Visualizer</h2>
-            <p class="muted small">Procedural heightmap, rivers, ridge peaks &amp; woodland clusters.</p>
+    <div class="card updates-card">
+      <h3>Updates</h3>
+      <div class="updates-blank" aria-label="Updates placeholder"></div>
+    </div>
+  </section>
+
+  <!-- Main Author Workspace -->
+  <div id="author-layout" class="author-layout toc-collapsed">
+    <aside id="toc-drawer" class="card toc-drawer" aria-label="Table of Contents">
+      <div class="section-head compact">
+        <h3>Table of Contents</h3>
+        <div class="toc-actions">
+          <a href="/author?chapter_id=" class="ghost-btn">+ New</a>
+          <button type="button" class="ghost-btn toc-close" aria-label="Close table of contents">×</button>
+        </div>
+      </div>
+      <p class="muted small" style="margin-top:0;">
+        Completed: {{ completed_chapters | length }} / {{ chapters | length }}
+      </p>
+      <ul class="toc-list">
+        {% for ch in chapters %}
+          <li class="toc-item {% if not is_new and active_chapter and ch.id == active_chapter.id %}active-glow{% endif %} {% if ch.is_completed %}completed{% endif %}">
+            <a href="/author?chapter_id={{ ch.id }}">
+              <span class="toc-dot">{{ "✓" if ch.is_completed else "○" }}</span>
+              <span class="toc-title">{{ ch.title }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </aside>
+
+    <section class="stack author-tools">
+      <div class="card writing-desk">
+        <form method="post" action="/chapters/save" class="stack">
+          <input
+            type="hidden"
+            name="chapter_id"
+            value="{{ '' if is_new else (active_chapter.id if active_chapter else '') }}"
+          />
+          <div class="desk-toolbar">
+            <select name="book_id">
+              {% for b in books %}
+                <option value="{{ b.id }}" {% if not is_new and active_chapter and active_chapter.book_id == b.id %}selected{% endif %}>
+                  {{ b.title }}
+                </option>
+              {% endfor %}
+            </select>
+
+            <select id="font-select" name="font_key">
+              {% for key, label in font_options %}
+                <option value="{{ key }}" {% if current_font == key %}selected{% endif %}>
+                  {{ label }}
+                </option>
+              {% endfor %}
+            </select>
+            <button type="button" class="ghost-btn" id="toggle-toc-btn" aria-expanded="false" aria-controls="toc-drawer">Contents</button>
+
+            <label class="complete-toggle">
+              <input
+                type="checkbox"
+                name="is_completed"
+                {% if not is_new and active_chapter and active_chapter.is_completed %}checked{% endif %}
+              />
+              Mark Completed
+            </label>
+
+            <button type="submit">Save Chapter</button>
           </div>
-          <button type="button" class="ghost-btn" id="download-map-btn">Export PNG</button>
+
+          <input
+            type="text"
+            name="title"
+            class="desk-title font-{{ current_font }}"
+            placeholder="Chapter Title..."
+            value="{{ '' if is_new else (active_chapter.title if active_chapter else '') }}"
+            required
+          />
+
+          <textarea
+            id="chapter-editor"
+            name="body"
+            rows="15"
+            class="desk-editor font-{{ current_font }}"
+            placeholder="Begin writing your scene here..."
+          >{{ '' if is_new else (active_chapter.body if active_chapter else '') }}</textarea>
+          <div class="small muted" id="word-count">0 words</div>
+        </form>
+      </div>
+
+      <div class="author-inspiration grid two-equal">
+        <div class="card">
+          <h3>Writing Soundtrack</h3>
+          <form method="post" action="/soundtrack" class="row-inputs">
+            <input type="text" name="mood_label" placeholder="Mood label (e.g. Rainy harbor)" />
+            <input type="url" name="external_url" placeholder="https://open.spotify.com/playlist/..." required />
+            <button type="submit">Attach Playlist</button>
+          </form>
+          {% if embed_url %}
+            <div class="section-head compact" style="margin-top:0.65rem;">
+              <span class="small muted">{{ soundtrack.mood_label }}</span>
+              <a href="{{ soundtrack.external_url }}" target="_blank" rel="noopener" class="ghost-btn">Open on Spotify</a>
+            </div>
+            <iframe
+              src="{{ embed_url }}"
+              width="100%"
+              height="152"
+              frameborder="0"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+            ></iframe>
+          {% endif %}
+        </div>
+
+        <div class="card mood-board">
+          <div class="section-head compact">
+            <div>
+              <h3>Mood Board</h3>
+              <p class="small muted">Search for inspiration, pin an image URL, and keep your board saved in this browser.</p>
+            </div>
+          </div>
+          <form class="row-inputs mood-search" action="https://www.bing.com/images/search" method="get" target="_blank" rel="noopener">
+            <input type="search" name="q" placeholder="Search images..." aria-label="Search web images" required />
+            <button type="submit">Search web</button>
+          </form>
+          <form class="row-inputs mood-pin-form">
+            <input type="url" name="image_url" placeholder="Paste an image URL" aria-label="Image URL to pin" required />
+            <input type="text" name="image_caption" placeholder="Caption (optional)" aria-label="Image caption" />
+            <button type="submit">Pin image</button>
+          </form>
+          <p class="small mood-board-status" role="status" aria-live="polite"></p>
+          <div class="mood-board-grid" aria-label="Pinned mood board images"></div>
+        </div>
+      </div>
+
+      <div id="map-visualizer" class="card">
+        <div class="section-head compact">
+          <div>
+            <h3>Realm Map Visualizer</h3>
+            <p class="small muted" style="margin:0;">Add up to 16 places (one per line). Drag any circle pin with your mouse.</p>
+          </div>
         </div>
 
         <form method="post" action="/map/generate" class="stack">
-          <input type="text" name="region_name" value="{{ map_spec.region_name }}" placeholder="Region name" required />
           <div class="row-inputs">
+            <input type="text" name="region_name" value="{{ map_spec.region_name }}" placeholder="Region name" required />
             <select name="style">
               <option value="fantasy" {% if map_spec.style == "fantasy" %}selected{% endif %}>Field Notes / Fantasy</option>
               <option value="whimsy" {% if map_spec.style == "whimsy" %}selected{% endif %}>Pastel Archipelago</option>
               <option value="pressroom" {% if map_spec.style == "pressroom" %}selected{% endif %}>Pressroom Survey</option>
             </select>
-            <input type="number" name="seed" value="{{ map_spec.seed }}" min="0" max="99999" placeholder="Seed (0=random)" />
+            <input type="number" name="seed" value="{{ map_spec.seed }}" min="0" max="99999" placeholder="Seed" />
           </div>
-          <button type="submit">Generate Map</button>
+          <textarea
+            name="places_raw"
+            rows="3"
+            placeholder="Enter up to 16 place names, one per line..."
+          >{% for p in map_spec.places %}{{ p.name }}{% if not loop.last %}
+{% endif %}{% endfor %}</textarea>
+          <button type="submit">Generate Map &amp; Scatter Places</button>
         </form>
 
-        <div class="map-frame">
+        <div class="map-stage" id="map-stage">
           <canvas
             id="realm-map"
             width="920"
-            height="500"
+            height="460"
             data-seed="{{ map_spec.seed }}"
             data-style="{{ map_spec.style }}"
-            data-region="{{ map_spec.region_name }}"
-            data-landmarks="{{ map_spec.landmarks | join('|') }}"
           ></canvas>
-          <div class="small muted map-caption">
-            <strong>{{ map_spec.region_name }}</strong> · Seed #{{ map_spec.seed }} · {{ map_spec.landmarks | join(" · ") }}
-          </div>
+          {% for p in map_spec.places %}
+            <div
+              class="map-pin"
+              data-index="{{ loop.index0 }}"
+              style="left: {{ p.x }}%; top: {{ p.y }}%;"
+              title="Drag {{ p.name }}"
+            >
+              <span class="pin-circle"></span>
+              <span class="pin-label">{{ p.name }}</span>
+            </div>
+          {% endfor %}
         </div>
       </div>
 
-      <script>
-        (() => {
-          const canvas = document.getElementById("realm-map");
-          if (!canvas) return;
-          const ctx = canvas.getContext("2d");
-          const W = canvas.width;
-          const H = canvas.height;
+      <div class="grid two-equal author-generators">
+        <div class="card">
+          <h3>Character Name Generator</h3>
+          <form method="get" action="/author" class="stack">
+            <input type="hidden" name="c_gen" value="1" />
+            <div class="row-inputs">
+              <select name="c_gender">
+                <option value="any" {% if c_gender == "any" %}selected{% endif %}>Any Gender</option>
+                <option value="female" {% if c_gender == "female" %}selected{% endif %}>Female</option>
+                <option value="male" {% if c_gender == "male" %}selected{% endif %}>Male</option>
+                <option value="neutral" {% if c_gender == "neutral" %}selected{% endif %}>Neutral</option>
+              </select>
+              <select name="c_species">
+                <option value="human" {% if c_species == "human" %}selected{% endif %}>Human</option>
+                <option value="elf" {% if c_species == "elf" %}selected{% endif %}>Elf</option>
+                <option value="dwarf" {% if c_species == "dwarf" %}selected{% endif %}>Dwarf</option>
+                <option value="fae" {% if c_species == "fae" %}selected{% endif %}>Fae</option>
+                <option value="demon" {% if c_species == "demon" %}selected{% endif %}>Demon</option>
+                <option value="dragonkin" {% if c_species == "dragonkin" %}selected{% endif %}>Dragonkin</option>
+              </select>
+            </div>
+            <div class="row-inputs">
+              <select name="c_nat">
+                <option value="any" {% if c_nat == "any" %}selected{% endif %}>Any Nationality</option>
+                <option value="nordic" {% if c_nat == "nordic" %}selected{% endif %}>Nordic</option>
+                <option value="celtic" {% if c_nat == "celtic" %}selected{% endif %}>Celtic</option>
+                <option value="mediterranean" {% if c_nat == "mediterranean" %}selected{% endif %}>Mediterranean</option>
+                <option value="east_asian" {% if c_nat == "east_asian" %}selected{% endif %}>East Asian</option>
+                <option value="middle_eastern" {% if c_nat == "middle_eastern" %}selected{% endif %}>Middle Eastern</option>
+                <option value="fantasy_imperial" {% if c_nat == "fantasy_imperial" %}selected{% endif %}>Fantasy Imperial</option>
+              </select>
+              <select name="c_rel">
+                <option value="any" {% if c_rel == "any" %}selected{% endif %}>Any Religious Bg</option>
+                <option value="christian" {% if c_rel == "christian" %}selected{% endif %}>Christian</option>
+                <option value="islamic" {% if c_rel == "islamic" %}selected{% endif %}>Islamic</option>
+                <option value="hindu" {% if c_rel == "hindu" %}selected{% endif %}>Hindu</option>
+                <option value="buddhist" {% if c_rel == "buddhist" %}selected{% endif %}>Buddhist</option>
+                <option value="jewish" {% if c_rel == "jewish" %}selected{% endif %}>Jewish</option>
+                <option value="pagan_mythic" {% if c_rel == "pagan_mythic" %}selected{% endif %}>Pagan / Mythic</option>
+                <option value="secular" {% if c_rel == "secular" %}selected{% endif %}>Secular</option>
+              </select>
+            </div>
+            <div class="row-inputs">
+              <input type="text" name="c_start" value="{{ c_start }}" placeholder="Starts with..." />
+              <input type="text" name="c_end" value="{{ c_end }}" placeholder="Ends with..." />
+            </div>
+            <label class="complete-toggle">
+              <input type="checkbox" name="c_mid" value="1" {% if c_mid %}checked{% endif %} />
+              Include middle name
+            </label>
+            <button type="submit">Generate Characters</button>
+          </form>
+          {% if char_names %}
+            <ul class="name-list">{% for name in char_names %}<li>{{ name }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
 
-          let seed = (Number(canvas.dataset.seed || "409") || 409) >>> 0;
-          const rand = () => {
-            seed = (seed * 1664525 + 1013904223) >>> 0;
-            return seed / 4294967296;
-          };
-
-          // Value noise + fBM for organic continents & elevation
-          const gridN = 28;
-          const baseGrid = Array.from({ length: gridN * gridN }, () => rand());
-          const sampleGrid = (gx, gy) => {
-            const x = ((gx % gridN) + gridN) % gridN;
-            const y = ((gy % gridN) + gridN) % gridN;
-            return baseGrid[y * gridN + x];
-          };
-          const smoothstep = (t) => t * t * (3 - 2 * t);
-          const valueNoise = (x, y) => {
-            const x0 = Math.floor(x), y0 = Math.floor(y);
-            const fx = smoothstep(x - x0), fy = smoothstep(y - y0);
-            const v00 = sampleGrid(x0, y0), v10 = sampleGrid(x0 + 1, y0);
-            const v01 = sampleGrid(x0, y0 + 1), v11 = sampleGrid(x0 + 1, y0 + 1);
-            const top = v00 + (v10 - v00) * fx;
-            const bot = v01 + (v11 - v01) * fx;
-            return top + (bot - top) * fy;
-          };
-          const fbm = (x, y, octaves = 4) => {
-            let val = 0, amp = 0.5, freq = 1, norm = 0;
-            for (let i = 0; i < octaves; i++) {
-              val += valueNoise(x * freq, y * freq) * amp;
-              norm += amp;
-              amp *= 0.5;
-              freq *= 2.05;
-            }
-            return val / norm;
-          };
-
-          const style = canvas.dataset.style || "fantasy";
-          const themes = {
-            fantasy: {
-              seaBg: "#d8e2e3",
-              ripple: "rgba(92, 118, 126, 0.22)",
-              land: "#ead8b1",
-              landHigh: "#dfd0ad",
-              forest: "#6f8a5b",
-              forestDark: "#4c633f",
-              ink: "#3a332b",
-              frame: "#b89f6b",
-            },
-            whimsy: {
-              seaBg: "#dce8f5",
-              ripple: "rgba(116, 132, 178, 0.22)",
-              land: "#f6e8f2",
-              landHigh: "#ebd7ea",
-              forest: "#7ea38e",
-              forestDark: "#587867",
-              ink: "#463452",
-              frame: "#c6a8d4",
-            },
-            pressroom: {
-              seaBg: "#e3dfd5",
-              ripple: "rgba(70, 66, 60, 0.16)",
-              land: "#f9f4e8",
-              landHigh: "#efe7d6",
-              forest: "#667562",
-              forestDark: "#455243",
-              ink: "#221f1c",
-              frame: "#8a7f6d",
-            },
-          };
-          const pal = themes[style] || themes.fantasy;
-
-          // 1. Sea wash + shoreline contour rings
-          ctx.fillStyle = pal.seaBg;
-          ctx.fillRect(0, 0, W, H);
-
-          const padX = 44, padY = 34;
-          const mapW = W - padX * 2, mapH = H - padY * 2;
-          const cell = 6;
-          const cols = Math.ceil(mapW / cell);
-          const rows = Math.ceil(mapH / cell);
-          const elev = new Float32Array(cols * rows);
-
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const nx = c / cols, ny = r / rows;
-              const dx = (nx - 0.5) * 2, dy = (ny - 0.5) * 2;
-              const edgeFalloff = Math.max(0, 1 - (dx * dx * 0.72 + dy * dy * 0.85));
-              const h = fbm(nx * 5.2, ny * 5.2, 4) * (0.55 + 0.65 * edgeFalloff);
-              elev[r * cols + c] = h;
-            }
-          }
-
-          const threshold = 0.44;
-
-          // Subtle coastal contour bands in water
-          for (const band of [threshold - 0.06, threshold - 0.025]) {
-            ctx.fillStyle = pal.ripple;
-            for (let r = 0; r < rows; r++) {
-              for (let c = 0; c < cols; c++) {
-                if (elev[r * cols + c] >= band) {
-                  ctx.fillRect(padX + c * cell, padY + r * cell, cell + 0.5, cell + 0.5);
-                }
-              }
-            }
-          }
-
-          // 2. Landmass fill
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const h = elev[r * cols + c];
-              if (h >= threshold) {
-                ctx.fillStyle = h > 0.58 ? pal.landHigh : pal.land;
-                ctx.fillRect(padX + c * cell, padY + r * cell, cell + 0.5, cell + 0.5);
-              }
-            }
-          }
-
-          // 3. Coastline ink stroke
-          ctx.strokeStyle = pal.ink;
-          ctx.lineWidth = 1.25;
-          for (let r = 1; r < rows - 1; r++) {
-            for (let c = 1; c < cols - 1; c++) {
-              const isLand = elev[r * cols + c] >= threshold;
-              if (!isLand) continue;
-              const x = padX + c * cell, y = padY + r * cell;
-              if (elev[r * cols + (c - 1)] < threshold) {
-                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + cell); ctx.stroke();
-              }
-              if (elev[r * cols + (c + 1)] < threshold) {
-                ctx.beginPath(); ctx.moveTo(x + cell, y); ctx.lineTo(x + cell, y + cell); ctx.stroke();
-              }
-              if (elev[(r - 1) * cols + c] < threshold) {
-                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + cell, y); ctx.stroke();
-              }
-              if (elev[(r + 1) * cols + c] < threshold) {
-                ctx.beginPath(); ctx.moveTo(x, y + cell); ctx.lineTo(x + cell, y + cell); ctx.stroke();
-              }
-            }
-          }
-
-          // 4. Rivers flowing downhill from high inland cells to sea
-          const landCells = [];
-          for (let r = 2; r < rows - 2; r++) {
-            for (let c = 2; c < cols - 2; c++) {
-              if (elev[r * cols + c] > 0.62) landCells.push([c, r]);
-            }
-          }
-          ctx.strokeStyle = style === "fantasy" ? "#5d8291" : "#6c92ad";
-          ctx.lineCap = "round";
-          for (let k = 0; k < Math.min(3, landCells.length); k++) {
-            let [c, r] = landCells[Math.floor(rand() * landCells.length)];
-            ctx.beginPath();
-            ctx.moveTo(padX + c * cell, padY + r * cell);
-            for (let step = 0; step < 90; step++) {
-              let best = [c, r], bestH = elev[r * cols + c];
-              for (const [dc, dr] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]) {
-                const nc = c + dc, nr = r + dr;
-                if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-                const nh = elev[nr * cols + nc] + (rand() - 0.5) * 0.02;
-                if (nh < bestH) { bestH = nh; best = [nc, nr]; }
-              }
-              c = best[0]; r = best[1];
-              ctx.lineWidth = Math.min(3.2, 1.1 + step * 0.025);
-              ctx.lineTo(padX + c * cell, padY + r * cell);
-              if (bestH < threshold) break;
-            }
-            ctx.stroke();
-          }
-
-          // 5. Shaded mountain ridges on highest terrain
-          const drawPeak = (x, y, w, h) => {
-            ctx.beginPath();
-            ctx.moveTo(x - w / 2, y);
-            ctx.lineTo(x, y - h);
-            ctx.lineTo(x + w / 2, y);
-            ctx.closePath();
-            ctx.fillStyle = pal.land;
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(x, y - h);
-            ctx.lineTo(x + w / 2, y);
-            ctx.lineTo(x + w * 0.08, y);
-            ctx.closePath();
-            ctx.fillStyle = "rgba(58, 51, 43, 0.24)";
-            ctx.fill();
-            ctx.strokeStyle = pal.ink;
-            ctx.lineWidth = 1.3;
-            ctx.stroke();
-          };
-
-          for (let i = 0; i < 65; i++) {
-            const c = 2 + Math.floor(rand() * (cols - 4));
-            const r = 2 + Math.floor(rand() * (rows - 4));
-            if (elev[r * cols + c] > 0.65) {
-              const x = padX + c * cell, y = padY + r * cell;
-              drawPeak(x, y, 18 + rand() * 14, 20 + rand() * 18);
-            }
-          }
-
-          // 6. Woodland canopy clusters on mid-elevation land
-          for (let i = 0; i < 95; i++) {
-            const c = 2 + Math.floor(rand() * (cols - 4));
-            const r = 2 + Math.floor(rand() * (rows - 4));
-            const h = elev[r * cols + c];
-            if (h >= threshold + 0.03 && h <= 0.63) {
-              const x = padX + c * cell, y = padY + r * cell;
-              ctx.fillStyle = rand() > 0.45 ? pal.forest : pal.forestDark;
-              ctx.beginPath();
-              ctx.arc(x, y, 4.5 + rand() * 3.5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = pal.ink;
-              ctx.lineWidth = 0.6;
-              ctx.stroke();
-            }
-          }
-
-          // 7. Landmark pins & crisp serif labels
-          const labels = (canvas.dataset.landmarks || "").split("|").filter(Boolean);
-          ctx.font = "600 18px Georgia, 'Times New Roman', serif";
-          ctx.textBaseline = "middle";
-          labels.forEach((label, idx) => {
-            const c = Math.floor(cols * (0.25 + ((idx * 0.23 + rand() * 0.1) % 0.52)));
-            const r = Math.floor(rows * (0.25 + ((idx * 0.31 + rand() * 0.12) % 0.5)));
-            const x = padX + c * cell, y = padY + r * cell;
-            ctx.fillStyle = pal.ink;
-            ctx.beginPath();
-            ctx.arc(x, y, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = pal.land;
-            ctx.lineWidth = 3;
-            ctx.strokeText(label, x + 10, y);
-            ctx.fillText(label, x + 10, y);
-          });
-
-          // 8. Double border frame
-          ctx.strokeStyle = pal.frame;
-          ctx.lineWidth = 8;
-          ctx.strokeRect(10, 10, W - 20, H - 20);
-          ctx.strokeStyle = pal.ink;
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(18, 18, W - 36, H - 36);
-
-          document.getElementById("download-map-btn")?.addEventListener("click", () => {
-            const link = document.createElement("a");
-            link.download = `${(canvas.dataset.region || "realm-map").toLowerCase().replace(/\s+/g, "-")}.png`;
-            link.href = canvas.toDataURL("image/png");
-            link.click();
-          });
-        })();
-      </script>
-      
-        <div class="map-frame">
-          <svg
-            id="realm-map"
-            viewBox="0 0 560 260"
-            role="img"
-            aria-label="{{ map_spec.region_name }} map"
-            data-seed="{{ map_spec.seed }}"
-            data-style="{{ map_spec.style }}"
-            data-landmarks="{{ map_spec.landmarks | join('|') }}"
-          ></svg>
-          <div class="small muted map-caption">
-            <strong>{{ map_spec.region_name }}</strong> · Seed #{{ map_spec.seed }} · {{ map_spec.landmarks | join(" · ") }}
-          </div>
+        <div class="card">
+          <h3>Place Name Generator</h3>
+          <form method="get" action="/author" class="stack">
+            <input type="hidden" name="p_gen" value="1" />
+            <div class="row-inputs">
+              <select name="p_vibe">
+                <option value="fantasy" {% if p_vibe == "fantasy" %}selected{% endif %}>Fantasy</option>
+                <option value="whimsy" {% if p_vibe == "whimsy" %}selected{% endif %}>Whimsy</option>
+                <option value="pressroom" {% if p_vibe == "pressroom" %}selected{% endif %}>Pressroom</option>
+                <option value="coastal" {% if p_vibe == "coastal" %}selected{% endif %}>Coastal</option>
+                <option value="mountain" {% if p_vibe == "mountain" %}selected{% endif %}>Mountain</option>
+              </select>
+              <select name="p_type">
+                <option value="city" {% if p_type == "city" %}selected{% endif %}>City / Town</option>
+                <option value="village" {% if p_type == "village" %}selected{% endif %}>Village / Hamlet</option>
+                <option value="region" {% if p_type == "region" %}selected{% endif %}>Region / Lands</option>
+                <option value="landmark" {% if p_type == "landmark" %}selected{% endif %}>Landmark / Spire</option>
+              </select>
+            </div>
+            <div class="row-inputs">
+              <input type="text" name="p_start" value="{{ p_start }}" placeholder="Starts with..." />
+              <input type="text" name="p_end" value="{{ p_end }}" placeholder="Ends with..." />
+            </div>
+            <button type="submit">Generate Places</button>
+          </form>
+          {% if place_names %}
+            <ul class="name-list">{% for name in place_names %}<li>{{ name }}</li>{% endfor %}</ul>
+          {% endif %}
         </div>
       </div>
 
-      <div class="card">
-        <h2>Draft Soundtrack</h2>
-        <form method="post" action="/soundtrack" class="stack">
-          <input type="text" name="mood_label" placeholder="Mood label" />
-          <input type="url" name="external_url" placeholder="https://open.spotify.com/playlist/..." required />
-          <button type="submit">Attach Playlist</button>
-        </form>
-        {% if embed_url %}
-          <p class="small muted">{{ soundtrack.mood_label }}</p>
-          <iframe
-            src="{{ embed_url }}"
-            width="100%"
-            height="152"
-            frameborder="0"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy"
-          ></iframe>
-        {% endif %}
-      </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <script>
     (() => {
+      const layout = document.getElementById("author-layout");
+      const tocToggle = document.getElementById("toggle-toc-btn");
+      const tocClose = document.querySelector(".toc-close");
+      const setTocOpen = (isOpen) => {
+        if (!layout || !tocToggle) return;
+        layout.classList.toggle("toc-collapsed", !isOpen);
+        tocToggle.setAttribute("aria-expanded", String(isOpen));
+      };
+      tocToggle?.addEventListener("pointerenter", () => setTocOpen(true));
+      tocToggle?.addEventListener("focus", () => setTocOpen(true));
+      tocToggle?.addEventListener("click", () => setTocOpen(true));
+      tocClose?.addEventListener("click", () => setTocOpen(false));
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") setTocOpen(false);
+      });
+
       const fontSelect = document.getElementById("font-select");
       const editor = document.getElementById("chapter-editor");
-      if (fontSelect && editor) {
-        fontSelect.addEventListener("change", () => {
-          editor.classList.remove("font-garamond", "font-press", "font-clean", "font-draft");
-          editor.classList.add("font-" + fontSelect.value);
+      const titleInput = document.querySelector(".desk-title");
+      const wc = document.getElementById("word-count");
+      const updateWC = () => {
+        if (!editor || !wc) return;
+        const words = editor.value.trim() ? editor.value.trim().split(/\s+/).length : 0;
+        wc.textContent = `${words} word${words === 1 ? "" : "s"}`;
+      };
+      updateWC();
+      editor?.addEventListener("input", updateWC);
+      fontSelect?.addEventListener("change", () => {
+        const cls = "font-" + fontSelect.value;
+        [editor, titleInput].forEach((el) => {
+          if (!el) return;
+          el.className = el.className.replace(/\bfont-[a-z0-9-]+\b/g, "").trim() + " " + cls;
         });
-      }
+      });
 
-      const svg = document.getElementById("realm-map");
-      if (!svg) return;
-
-      let s = Number(svg.dataset.seed || "409") || 409;
-      const rand = () => {
-        s = (s * 1664525 + 1013904223) % 4294967296;
-        return s / 4294967296;
+      const moodBoard = document.querySelector(".mood-board");
+      const moodForm = moodBoard?.querySelector(".mood-pin-form");
+      const moodGrid = moodBoard?.querySelector(".mood-board-grid");
+      const moodStatus = moodBoard?.querySelector(".mood-board-status");
+      const moodStorageKey = "inkrealm-mood-board";
+      let moodItems = [];
+      const showMoodStatus = (message) => {
+        if (moodStatus) moodStatus.textContent = message;
       };
-
-      const smoothClosed = (pts, iterations = 2) => {
-        let cur = pts.slice();
-        for (let it = 0; it < iterations; it++) {
-          const next = [];
-          for (let i = 0; i < cur.length; i++) {
-            const a = cur[i];
-            const b = cur[(i + 1) % cur.length];
-            next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
-            next.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
-          }
-          cur = next;
+      const saveMoodItems = () => {
+        try {
+          localStorage.setItem(moodStorageKey, JSON.stringify(moodItems));
+          return true;
+        } catch (error) {
+          showMoodStatus("Could not save mood board in this browser.");
+          return false;
         }
-        return cur;
       };
-
-      const palettes = {
-        whimsy: { water: "#e7eef8", land: "#f7e9f4", contour: "#cbb2d6", ink: "#4a3556" },
-        pressroom: { water: "#e6e1d6", land: "#fbf7ee", contour: "#c7beae", ink: "#24201c" },
-        fantasy: { water: "#141f29", land: "#332a22", contour: "#6e5a3b", ink: "#e8cf9c" },
+      const renderMoodItems = () => {
+        if (!moodGrid) return;
+        moodGrid.replaceChildren();
+        moodItems.forEach((item, index) => {
+          const card = document.createElement("figure");
+          card.className = "mood-board-item";
+          const image = document.createElement("img");
+          image.src = item.url;
+          image.alt = item.caption || "Mood board inspiration";
+          image.loading = "lazy";
+          image.addEventListener("error", () => {
+            showMoodStatus("An image could not be loaded. Check that its URL is public and direct.");
+          });
+          const caption = document.createElement("figcaption");
+          caption.textContent = item.caption || "Inspiration";
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "micro-btn mood-remove";
+          remove.textContent = "×";
+          remove.setAttribute("aria-label", `Remove ${caption.textContent}`);
+          remove.addEventListener("click", () => {
+            moodItems.splice(index, 1);
+            if (saveMoodItems()) {
+              renderMoodItems();
+              showMoodStatus("Image removed from your board.");
+            }
+          });
+          card.append(image, caption, remove);
+          moodGrid.append(card);
+        });
       };
-      const palette = palettes[svg.dataset.style] || palettes.pressroom;
+      if (moodBoard && moodGrid && moodStatus) {
+        try {
+          const savedMoodItems = localStorage.getItem(moodStorageKey);
+          if (savedMoodItems) {
+            const parsed = JSON.parse(savedMoodItems);
+            if (!Array.isArray(parsed)) throw new Error("Saved mood board is not a list.");
+            moodItems = parsed.filter((item) => item && typeof item.url === "string" && typeof item.caption === "string");
+          }
+          renderMoodItems();
+        } catch (error) {
+          showMoodStatus("Could not load the saved mood board from this browser.");
+        }
+      }
+      moodForm?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const formData = new FormData(moodForm);
+        const rawUrl = String(formData.get("image_url") || "").trim();
+        const caption = String(formData.get("image_caption") || "").trim();
+        let imageUrl;
+        try {
+          imageUrl = new URL(rawUrl);
+        } catch (error) {
+          showMoodStatus("Enter a valid image URL.");
+          return;
+        }
+        if (imageUrl.protocol !== "https:" && imageUrl.protocol !== "http:") {
+          showMoodStatus("Image URLs must use http or https.");
+          return;
+        }
+        moodItems.unshift({ url: imageUrl.href, caption });
+        if (saveMoodItems()) {
+          renderMoodItems();
+          moodForm.reset();
+          showMoodStatus("Image pinned to your mood board.");
+        } else {
+          moodItems.shift();
+        }
+      });
 
-      const basePts = [];
-      for (let i = 0; i < 10; i++) {
-        const angle = (i / 10) * Math.PI * 2;
-        const rx = 135 + (rand() - 0.5) * 65;
-        const ry = 62 + (rand() - 0.5) * 26;
-        basePts.push([280 + Math.cos(angle) * rx, 132 + Math.sin(angle) * ry]);
+      const canvas = document.getElementById("realm-map");
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        let seed = (Number(canvas.dataset.seed || "409") || 409) >>> 0;
+        const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        const gridN = 24;
+        const g = Array.from({ length: gridN * gridN }, () => rand());
+        const sg = (x, y) => g[(((y % gridN) + gridN) % gridN) * gridN + (((x % gridN) + gridN) % gridN)];
+        const sm = (t) => t * t * (3 - 2 * t);
+        const vn = (x, y) => {
+          const x0 = Math.floor(x), y0 = Math.floor(y), fx = sm(x - x0), fy = sm(y - y0);
+          return (sg(x0, y0) + (sg(x0 + 1, y0) - sg(x0, y0)) * fx) * (1 - fy) +
+                 (sg(x0, y0 + 1) + (sg(x0 + 1, y0 + 1) - sg(x0, y0 + 1)) * fx) * fy;
+        };
+        const fbm = (x, y) => (vn(x, y) * 0.55 + vn(x * 2.1, y * 2.1) * 0.3 + vn(x * 4.2, y * 4.2) * 0.15);
+        const pal = {
+          fantasy: { sea: "#d4e0e1", band: "rgba(92,118,126,0.22)", land: "#ead8b1", high: "#dcc89e", frame: "#b89f6b", ink: "#3a332b" },
+          whimsy: { sea: "#dce8f5", band: "rgba(116,132,178,0.22)", land: "#f6e8f2", high: "#e9d4e7", frame: "#c6a8d4", ink: "#463452" },
+          pressroom: { sea: "#e3dfd5", band: "rgba(70,66,60,0.16)", land: "#f9f4e8", high: "#ece3cf", frame: "#8a7f6d", ink: "#221f1c" },
+        }[canvas.dataset.style] || { sea: "#d4e0e1", band: "rgba(92,118,126,0.22)", land: "#ead8b1", high: "#dcc89e", frame: "#b89f6b", ink: "#3a332b" };
+
+        ctx.fillStyle = pal.sea;
+        ctx.fillRect(0, 0, W, H);
+        const cell = 8, cols = Math.ceil(W / cell), rows = Math.ceil(H / cell);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const nx = c / cols, ny = r / rows;
+            const dx = (nx - 0.5) * 2, dy = (ny - 0.5) * 2;
+            const falloff = Math.max(0, 1 - (dx * dx * 0.65 + dy * dy * 0.8));
+            const h = fbm(nx * 5, ny * 5) * (0.5 + 0.7 * falloff);
+            if (h >= 0.43) { ctx.fillStyle = h > 0.57 ? pal.high : pal.land; ctx.fillRect(c * cell, r * cell, cell + 0.5, cell + 0.5); }
+            else if (h >= 0.37) { ctx.fillStyle = pal.band; ctx.fillRect(c * cell, r * cell, cell + 0.5, cell + 0.5); }
+          }
+        }
+        ctx.strokeStyle = pal.frame; ctx.lineWidth = 8; ctx.strokeRect(8, 8, W - 16, H - 16);
+        ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.5; ctx.strokeRect(16, 16, W - 32, H - 32);
       }
 
-      const coast = smoothClosed(basePts, 2);
-      const pathD = "M " + coast.map((p, i) => `${i === 0 ? "" : "L "}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ") + " Z";
-
-      const innerCoast = smoothClosed(
-        basePts.map(([x, y]) => [280 + (x - 280) * 0.72, 132 + (y - 132) * 0.72]),
-        2
-      );
-      const innerD = "M " + innerCoast.map((p, i) => `${i === 0 ? "" : "L "}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ") + " Z";
-
-      const grid = [];
-      for (let x = 70; x < 560; x += 70) {
-        grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="260" stroke="${palette.ink}" opacity="0.08" stroke-width="1" />`);
-      }
-      for (let y = 52; y < 260; y += 52) {
-        grid.push(`<line x1="0" y1="${y}" x2="560" y2="${y}" stroke="${palette.ink}" opacity="0.08" stroke-width="1" />`);
-      }
-
-      const labels = (svg.dataset.landmarks || "").split("|").filter(Boolean);
-      const pins = labels.map((label, idx) => {
-        const angle = (idx / Math.max(labels.length, 1)) * Math.PI * 2 + 0.4;
-        const px = 280 + Math.cos(angle) * (55 + rand() * 52);
-        const py = 132 + Math.sin(angle) * (24 + rand() * 24);
-        const anchorRight = px > 390;
-        return `
-          <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${palette.ink}" />
-          <text
-            x="${(px + (anchorRight ? -8 : 8)).toFixed(1)}"
-            y="${(py + 4).toFixed(1)}"
-            text-anchor="${anchorRight ? "end" : "start"}"
-            font-size="11.5"
-            font-weight="600"
-            fill="${palette.ink}"
-          >${label}</text>
-        `;
-      }).join("");
-
-      svg.innerHTML = `
-        <rect width="560" height="260" rx="12" fill="${palette.water}" />
-        ${grid.join("")}
-        <path d="${pathD}" fill="${palette.land}" stroke="${palette.ink}" stroke-width="2" />
-        <path d="${innerD}" fill="none" stroke="${palette.contour}" stroke-dasharray="5 4" stroke-width="1.2" />
-        ${pins}
-        <g transform="translate(515, 44)" fill="${palette.ink}" opacity="0.85">
-          <circle cx="0" cy="0" r="14" fill="none" stroke="${palette.ink}" stroke-width="1" />
-          <polygon points="0,-12 3,0 0,-3 -3,0" />
-          <text x="0" y="24" text-anchor="middle" font-size="9">N</text>
-        </g>
-      `;
+      const stage = document.getElementById("map-stage");
+      let activePin = null;
+      stage?.querySelectorAll(".map-pin").forEach((pin) => {
+        pin.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          activePin = pin;
+          pin.setPointerCapture(e.pointerId);
+          pin.classList.add("dragging");
+        });
+        pin.addEventListener("pointermove", (e) => {
+          if (activePin !== pin) return;
+          const rect = stage.getBoundingClientRect();
+          const x = Math.max(4, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100));
+          const y = Math.max(6, Math.min(94, ((e.clientY - rect.top) / rect.height) * 100));
+          pin.style.left = x.toFixed(1) + "%";
+          pin.style.top = y.toFixed(1) + "%";
+        });
+        pin.addEventListener("pointerup", async (e) => {
+          if (activePin !== pin) return;
+          pin.classList.remove("dragging");
+          activePin = null;
+          const rect = stage.getBoundingClientRect();
+          const x = Math.max(4, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100));
+          const y = Math.max(6, Math.min(94, ((e.clientY - rect.top) / rect.height) * 100));
+          await fetch("/map/pin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ index: Number(pin.dataset.index), x, y }),
+          });
+        });
+      });
     })();
   </script>
 {% endblock %}

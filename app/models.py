@@ -15,9 +15,16 @@ class ShelfStatus(str, Enum):
 
 
 class ThemeMode(str, Enum):
+    PRESSROOM = "pressroom"
     DARK_FANTASY = "dark-fantasy"
     PASTEL_WHIMSY = "pastel-whimsy"
-    PRESSROOM = "pressroom"
+    MIDNIGHT_INK = "midnight-ink"
+    BOTANICAL_STUDY = "botanical-study"
+    CANDLELIT_LIBRARY = "candlelit-library"
+    FROSTED_ASTRAL = "frosted-astral"
+    DESERT_PARCHMENT = "desert-parchment"
+    GOTHIC_VELVET = "gothic-velvet"
+    COZY_MATCHA = "cozy-matcha"
 
 
 class Book(BaseModel):
@@ -64,6 +71,7 @@ class ChapterDraft(BaseModel):
     title: str
     body: str = ""
     font_key: str = "garamond"
+    is_completed: bool = False
 
 
 class CoverPitch(BaseModel):
@@ -75,11 +83,17 @@ class CoverPitch(BaseModel):
     status: str = "Concept"
 
 
+class MapPlace(BaseModel):
+    name: str
+    x: float = 50.0  # percentage 0-100 across the map
+    y: float = 50.0  # percentage 0-100 down the map
+
+
 class MapSpec(BaseModel):
     seed: int = 409
     style: str = "fantasy"
     region_name: str = "The Glass Reach"
-    landmarks: list[str] = []
+    places: list[MapPlace] = []
 
 
 class StickyNote(BaseModel):

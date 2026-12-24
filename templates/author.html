@@ -87,10 +87,7 @@
       </div>
     </div>
 
-    <div class="card updates-card">
-      <h3>Updates</h3>
-      <div class="updates-blank" aria-label="Updates placeholder"></div>
-    </div>
+    {% include "_community_feed.html" %}
   </section>
 
   <!-- Main Author Workspace -->
@@ -200,24 +197,54 @@
           {% endif %}
         </div>
 
-        <div class="card mood-board">
+        <div class="card mood-board pinterest-panel">
           <div class="section-head compact">
             <div>
-              <h3>Mood Board</h3>
-              <p class="small muted">Search for inspiration, pin an image URL, and keep your board saved in this browser.</p>
+              <h3>Pinterest inspiration</h3>
+              <p class="small muted">Search Pins and browse your boards using Pinterest's read-only API.</p>
             </div>
+            {% if pinterest_connected %}
+              <form method="post" action="/pinterest/disconnect">
+                <button type="submit" class="ghost-btn">Disconnect</button>
+              </form>
+            {% endif %}
           </div>
-          <form class="row-inputs mood-search" action="https://www.bing.com/images/search" method="get" target="_blank" rel="noopener">
-            <input type="search" name="q" placeholder="Search images..." aria-label="Search web images" required />
-            <button type="submit">Search web</button>
-          </form>
-          <form class="row-inputs mood-pin-form">
-            <input type="url" name="image_url" placeholder="Paste an image URL" aria-label="Image URL to pin" required />
-            <input type="text" name="image_caption" placeholder="Caption (optional)" aria-label="Image caption" />
-            <button type="submit">Pin image</button>
-          </form>
-          <p class="small mood-board-status" role="status" aria-live="polite"></p>
-          <div class="mood-board-grid" aria-label="Pinned mood board images"></div>
+
+          {% if pinterest_status == "connected" %}
+            <p class="small pinterest-notice" role="status">Pinterest is connected.</p>
+          {% elif pinterest_status == "denied" %}
+            <p class="small pinterest-notice" role="status">Pinterest authorization was cancelled.</p>
+          {% elif pinterest_status == "not-configured" %}
+            <p class="small pinterest-notice" role="status">Pinterest OAuth is not configured yet. See the Pinterest setup guide.</p>
+          {% elif pinterest_status == "disconnected" %}
+            <p class="small pinterest-notice" role="status">Pinterest was disconnected and its tokens were revoked.</p>
+          {% elif pinterest_status == "disconnected-with-warning" %}
+            <p class="small pinterest-notice" role="status">Disconnected locally, but Pinterest could not confirm token revocation. Revoke access from your Pinterest account settings.</p>
+          {% endif %}
+
+          {% if pinterest_connected %}
+            <form id="pinterest-search-form" class="row-inputs pinterest-search">
+              <input type="search" name="query" maxlength="100" placeholder="Search Pinterest Pins..." aria-label="Search Pinterest Pins" required />
+              <button type="submit">Search Pins</button>
+            </form>
+            <div class="row-inputs pinterest-board-controls">
+              <button type="button" id="load-pinterest-boards">View my boards</button>
+              <label for="pinterest-board-select">Board</label>
+              <select id="pinterest-board-select" disabled>
+                <option value="">Load boards to choose one</option>
+              </select>
+            </div>
+            <p id="pinterest-status" class="small pinterest-notice" role="status" aria-live="polite"></p>
+            <div id="pinterest-results" class="pinterest-results" aria-live="polite"></div>
+          {% elif pinterest_configured %}
+            <a class="ghost-btn pinterest-connect" href="/pinterest/connect">Connect Pinterest</a>
+          {% else %}
+            <p class="small muted">Set <code>PINTEREST_APP_ID</code> and <code>PINTEREST_APP_SECRET</code> in server-side environment variables or host secrets to enable the authorized connection.</p>
+          {% endif %}
+          <p class="small muted pinterest-policy-note">
+            Pinterest content is fetched when requested and is not saved by Inkrealm. Pins link back to Pinterest.
+            <a href="/privacy">Privacy details</a> · <a href="https://policy.pinterest.com/en/developer-guidelines" target="_blank" rel="noopener noreferrer">Pinterest developer guidelines</a>
+          </p>
         </div>
       </div>
 
@@ -398,91 +425,91 @@
         });
       });
 
-      const moodBoard = document.querySelector(".mood-board");
-      const moodForm = moodBoard?.querySelector(".mood-pin-form");
-      const moodGrid = moodBoard?.querySelector(".mood-board-grid");
-      const moodStatus = moodBoard?.querySelector(".mood-board-status");
-      const moodStorageKey = "inkrealm-mood-board";
-      let moodItems = [];
-      const showMoodStatus = (message) => {
-        if (moodStatus) moodStatus.textContent = message;
+      const pinterestStatus = document.getElementById("pinterest-status");
+      const pinterestResults = document.getElementById("pinterest-results");
+      const boardSelect = document.getElementById("pinterest-board-select");
+      const showPinterestStatus = (message) => {
+        if (pinterestStatus) pinterestStatus.textContent = message;
       };
-      const saveMoodItems = () => {
-        try {
-          localStorage.setItem(moodStorageKey, JSON.stringify(moodItems));
-          return true;
-        } catch (error) {
-          showMoodStatus("Could not save mood board in this browser.");
-          return false;
+      const pinterestRequest = async (url) => {
+        const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || `Pinterest request failed (${response.status}).`);
+        if (!Array.isArray(payload.items)) throw new Error("Pinterest returned an invalid list response.");
+        return payload.items;
+      };
+      const showPinterestItems = (items) => {
+        if (!pinterestResults) return;
+        pinterestResults.replaceChildren();
+        if (!items.length) {
+          showPinterestStatus("No Pinterest results were returned.");
+          return;
         }
-      };
-      const renderMoodItems = () => {
-        if (!moodGrid) return;
-        moodGrid.replaceChildren();
-        moodItems.forEach((item, index) => {
-          const card = document.createElement("figure");
-          card.className = "mood-board-item";
-          const image = document.createElement("img");
-          image.src = item.url;
-          image.alt = item.caption || "Mood board inspiration";
-          image.loading = "lazy";
-          image.addEventListener("error", () => {
-            showMoodStatus("An image could not be loaded. Check that its URL is public and direct.");
-          });
-          const caption = document.createElement("figcaption");
-          caption.textContent = item.caption || "Inspiration";
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "micro-btn mood-remove";
-          remove.textContent = "×";
-          remove.setAttribute("aria-label", `Remove ${caption.textContent}`);
-          remove.addEventListener("click", () => {
-            moodItems.splice(index, 1);
-            if (saveMoodItems()) {
-              renderMoodItems();
-              showMoodStatus("Image removed from your board.");
-            }
-          });
-          card.append(image, caption, remove);
-          moodGrid.append(card);
-        });
-      };
-      if (moodBoard && moodGrid && moodStatus) {
-        try {
-          const savedMoodItems = localStorage.getItem(moodStorageKey);
-          if (savedMoodItems) {
-            const parsed = JSON.parse(savedMoodItems);
-            if (!Array.isArray(parsed)) throw new Error("Saved mood board is not a list.");
-            moodItems = parsed.filter((item) => item && typeof item.url === "string" && typeof item.caption === "string");
+        items.forEach((item) => {
+          const card = document.createElement("article");
+          card.className = "pinterest-pin";
+          if (typeof item.image_url === "string" && item.image_url.startsWith("https://")) {
+            const link = document.createElement("a");
+            link.href = item.source_url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.setAttribute("aria-label", `Open ${item.title || "Pin"} on Pinterest`);
+            const image = document.createElement("img");
+            image.src = item.image_url;
+            image.alt = item.alt_text || item.title || "Pinterest Pin";
+            image.loading = "lazy";
+            link.append(image);
+            card.append(link);
           }
-          renderMoodItems();
-        } catch (error) {
-          showMoodStatus("Could not load the saved mood board from this browser.");
-        }
-      }
-      moodForm?.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const formData = new FormData(moodForm);
-        const rawUrl = String(formData.get("image_url") || "").trim();
-        const caption = String(formData.get("image_caption") || "").trim();
-        let imageUrl;
+          const title = document.createElement("h4");
+          title.textContent = item.title || "Pinterest Pin";
+          card.append(title);
+          if (item.description) {
+            const description = document.createElement("p");
+            description.textContent = item.description;
+            card.append(description);
+          }
+          const source = document.createElement("a");
+          source.className = "pinterest-source";
+          source.href = item.source_url;
+          source.target = "_blank";
+          source.rel = "noopener noreferrer";
+          source.textContent = "View source Pin on Pinterest";
+          card.append(source);
+          pinterestResults.append(card);
+        });
+        showPinterestStatus(`${items.length} Pinterest Pins loaded. They are not saved by Inkrealm.`);
+      };
+      const loadPinterestItems = async (url) => {
+        showPinterestStatus("Loading from Pinterest...");
+        pinterestResults?.replaceChildren();
         try {
-          imageUrl = new URL(rawUrl);
+          showPinterestItems(await pinterestRequest(url));
         } catch (error) {
-          showMoodStatus("Enter a valid image URL.");
-          return;
+          showPinterestStatus(error instanceof Error ? error.message : "Could not load Pinterest content.");
         }
-        if (imageUrl.protocol !== "https:" && imageUrl.protocol !== "http:") {
-          showMoodStatus("Image URLs must use http or https.");
-          return;
+      };
+      document.getElementById("pinterest-search-form")?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const query = new FormData(event.currentTarget).get("query");
+        loadPinterestItems(`/pinterest/search?query=${encodeURIComponent(String(query || "").trim())}`);
+      });
+      document.getElementById("load-pinterest-boards")?.addEventListener("click", async () => {
+        if (!boardSelect) return;
+        showPinterestStatus("Loading your boards from Pinterest...");
+        try {
+          const boards = await pinterestRequest("/pinterest/boards");
+          boardSelect.replaceChildren(new Option("Choose a board...", ""));
+          boards.forEach((board) => boardSelect.add(new Option(board.name, board.id)));
+          boardSelect.disabled = boards.length === 0;
+          showPinterestStatus(boards.length ? `${boards.length} boards loaded.` : "No boards were returned.");
+        } catch (error) {
+          showPinterestStatus(error instanceof Error ? error.message : "Could not load your Pinterest boards.");
         }
-        moodItems.unshift({ url: imageUrl.href, caption });
-        if (saveMoodItems()) {
-          renderMoodItems();
-          moodForm.reset();
-          showMoodStatus("Image pinned to your mood board.");
-        } else {
-          moodItems.shift();
+      });
+      boardSelect?.addEventListener("change", () => {
+        if (boardSelect.value) {
+          loadPinterestItems(`/pinterest/boards/${encodeURIComponent(boardSelect.value)}/pins`);
         }
       });
 

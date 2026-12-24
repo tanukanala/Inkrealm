@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
+  {% include "_community_feed.html" %}
+
   <section class="card">
     <div class="section-head">
       <div>
@@ -23,16 +25,18 @@
         <div class="shelf-tier-label">{{ label }} ({{ entries | length }})</div>
         <div class="wood-rack" data-status="{{ status_val }}">
           {% for entry in entries %}
-            <div
+            <a
+              href="/books/{{ entry.book.id }}"
               class="book-volume"
               draggable="true"
               data-book-id="{{ entry.book.id }}"
               style="--spine: {{ entry.book.spine_color }}; --h: {{ entry.book.height_px }}px;"
               title="{{ entry.book.title }} — {{ entry.book.author }}"
+              aria-label="Open {{ entry.book.title }} details, rating, review, and playlist"
             >
               <span class="volume-title">{{ entry.book.title }}</span>
               <span class="volume-author">{{ entry.book.author }}</span>
-            </div>
+            </a>
           {% endfor %}
         </div>
         <div class="wood-plank"></div>
@@ -41,6 +45,12 @@
           {% for entry in entries %}
             <div class="action-pill">
               <strong>{{ entry.book.title }}</strong>
+              <a class="book-detail-link" href="/books/{{ entry.book.id }}">
+                {% if playlists_by_book.get(entry.book.id) %}View playlist{% else %}Book details{% endif %}
+              </a>
+              {% if entry.item.rating %}
+                <span class="small muted">{{ entry.item.rating }}/5 stars</span>
+              {% endif %}
               <form method="post" action="/shelf/{{ entry.book.id }}/reread" style="display:inline;">
                 <button type="submit" class="mini-btn">
                   Reread{% if entry.item.reread_count %} ({{ entry.item.reread_count }}){% endif %}
@@ -58,41 +68,19 @@
     {% endfor %}
   </section>
 
-  <section class="grid two-col" style="margin-top: 1.25rem;">
-    <div class="card">
-      <h2>Reader Recommendations</h2>
-      {% if not recommended_entries %}
-        <p class="muted small">No books recommended yet.</p>
-      {% endif %}
-      {% for entry in recommended_entries %}
-        <div class="rec-item">
-          <strong>{{ entry.book.title }}</strong> <span class="small muted">by {{ entry.book.author }}</span>
-          {% if entry.item.recommendation_note %}
-            <p class="small" style="margin: 0.25rem 0 0 0;">{{ entry.item.recommendation_note }}</p>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-
-    <div class="card">
-      <h2>Reading Soundtrack</h2>
-      <form method="post" action="/soundtrack" class="stack">
-        <input type="text" name="mood_label" placeholder="Mood label (e.g. Rainy harbor)" />
-        <input type="url" name="external_url" placeholder="https://open.spotify.com/playlist/..." required />
-        <button type="submit">Attach Playlist</button>
-      </form>
-      {% if embed_url %}
-        <p class="small muted">{{ soundtrack.mood_label }}</p>
-        <iframe
-          src="{{ embed_url }}"
-          width="100%"
-          height="152"
-          frameborder="0"
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          loading="lazy"
-        ></iframe>
-      {% endif %}
-    </div>
+  <section class="card reader-recommendations">
+    <h2>Reader Recommendations</h2>
+    {% if not recommended_entries %}
+      <p class="muted small">No books recommended yet.</p>
+    {% endif %}
+    {% for entry in recommended_entries %}
+      <div class="rec-item">
+        <strong>{{ entry.book.title }}</strong> <span class="small muted">by {{ entry.book.author }}</span>
+        {% if entry.item.recommendation_note %}
+          <p class="small" style="margin: 0.25rem 0 0 0;">{{ entry.item.recommendation_note }}</p>
+        {% endif %}
+      </div>
+    {% endfor %}
   </section>
 
   <script>
@@ -122,11 +110,15 @@
       });
       async function persistOrder(movedBookId, newStatus) {
         const order = [...document.querySelectorAll(".book-volume")].map((el) => el.dataset.bookId);
-        await fetch("/shelf/reorder", {
+        const response = await fetch("/shelf/reorder", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ order, moved_book_id: movedBookId, status: newStatus }),
         });
+        if (!response.ok) {
+          alert("The shelf order could not be saved. Reload the page and try again.");
+          location.reload();
+        }
       }
     })();
   </script>

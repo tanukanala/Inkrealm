@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+  <p><a class="book-detail-link" href="/reader">&larr; Back to bookshelf</a></p>
+  <div class="book-detail-layout">
+    <section class="card">
+      <div class="book-detail-cover" style="--spine: {{ book.spine_color }}">
+        <span>{{ book.title }}</span>
+      </div>
+      <p class="eyebrow">{{ book.genre }}</p>
+      <h1>{{ book.title }}</h1>
+      <p class="book-detail-meta">by {{ book.author }}{% if book.cover_artist %} &middot; Cover art by {{ book.cover_artist }}{% endif %}</p>
+      {% if book.synopsis %}<p>{{ book.synopsis }}</p>{% endif %}
+      <p class="small muted">Shelf: {{ "TBR" if item.status.value == "tbr" else item.status.value | title }}{% if item.rating %} &middot; Your rating: {{ item.rating }}/5{% endif %}</p>
+    </section>
+
+    <div class="book-detail-actions">
+      <section class="card" id="rating">
+        <h2>Your rating &amp; review</h2>
+        <form method="post" action="/books/{{ book.id }}/review" class="stack book-review-form">
+          <fieldset>
+            <legend>Rate out of 5 stars</legend>
+            <div class="rating-stars" role="radiogroup" aria-label="Rate this book from one to five stars">
+              {% for star in [5, 4, 3, 2, 1] %}
+                <input
+                  id="rating-{{ book.id }}-{{ star }}"
+                  type="radio"
+                  name="rating"
+                  value="{{ star }}"
+                  {% if item.rating == star %}checked{% endif %}
+                  required
+                />
+                <label for="rating-{{ book.id }}-{{ star }}" title="{{ star }} out of 5 stars" aria-label="{{ star }} out of 5 stars">★</label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          <label for="book-review">Your review</label>
+          <textarea id="book-review" name="review" maxlength="5000" placeholder="What stayed with you?">{{ item.review }}</textarea>
+          <button type="submit">Save rating &amp; review</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Book playlist</h2>
+        <p class="small muted">Add a Spotify playlist just for this book.</p>
+        {% if playlist_error %}
+          <p class="account-error" role="alert">Enter a valid Spotify playlist URL.</p>
+        {% endif %}
+        <form method="post" action="/books/{{ book.id }}/soundtrack" class="stack">
+          <label for="mood-label">Mood or listening note</label>
+          <input id="mood-label" type="text" name="mood_label" maxlength="80" value="{{ soundtrack.mood_label if soundtrack else '' }}" placeholder="e.g. Rainy harbor" />
+          <label for="playlist-url">Spotify playlist URL</label>
+          <input id="playlist-url" type="url" name="external_url" value="{{ soundtrack.external_url if soundtrack else '' }}" placeholder="https://open.spotify.com/playlist/..." required />
+          <button type="submit">{{ "Update playlist" if soundtrack else "Add playlist" }}</button>
+        </form>
+        {% if embed_url %}
+          <h3>{{ soundtrack.mood_label }}</h3>
+          <iframe
+            src="{{ embed_url }}"
+            width="100%"
+            height="152"
+            title="Spotify playlist for {{ book.title }}"
+            frameborder="0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+          ></iframe>
+          <a class="book-detail-link" href="{{ soundtrack.external_url }}" target="_blank" rel="noopener">Open playlist in Spotify</a>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+{% endblock %}

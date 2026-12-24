@@ -1,0 +1,55 @@
+<section class="card community-feed updates-card" id="community-updates">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">The community</p>
+      <h2>Updates &amp; replies</h2>
+      <p class="muted small">Share progress, questions, or inspiration with the whole Inkrealm community.</p>
+    </div>
+  </div>
+
+  <form method="post" action="/updates" class="stack community-composer">
+    <label>Update title <input type="text" name="title" maxlength="100" placeholder="Optional headline" /></label>
+    <label>Your update <textarea name="body" maxlength="5000" rows="3" placeholder="What would you like to share?" required></textarea></label>
+    <div><button type="submit">Post update</button></div>
+  </form>
+
+  <div class="community-posts">
+    {% for update in updates %}
+      <article class="community-post">
+        <div class="community-post-heading">
+          <div>
+            <strong>{{ update.display_name }}</strong>
+            <span class="role-badge">{{ update.role_label }}</span>
+          </div>
+          <time class="small muted">{{ update.created_at }}</time>
+        </div>
+        {% if update.title %}<h3>{{ update.title }}</h3>{% endif %}
+        <p class="community-post-body">{{ update.body }}</p>
+
+        {% if update.comments %}
+          <div class="community-replies">
+            {% for comment in update.comments %}
+              <div class="community-reply">
+                <div class="community-post-heading">
+                  <div><strong>{{ comment.display_name }}</strong><span class="role-badge">{{ comment.role_label }}</span></div>
+                  <time class="small muted">{{ comment.created_at }}</time>
+                </div>
+                <p class="community-post-body">{{ comment.body }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if update.can_comment %}
+          <form method="post" action="/updates/{{ update.id }}/comments" class="community-reply-form">
+            <label class="sr-only" for="reply-{{ update.id }}">Reply to {{ update.display_name }}</label>
+            <textarea id="reply-{{ update.id }}" name="body" maxlength="2000" rows="2" placeholder="Write a reply..." required></textarea>
+            <button type="submit">Reply</button>
+          </form>
+        {% endif %}
+      </article>
+    {% else %}
+      <p class="muted">No updates yet. Be the first to share something with the community.</p>
+    {% endfor %}
+  </div>
+</section>

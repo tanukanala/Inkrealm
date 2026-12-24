@@ -1,7 +1,11 @@
 import json
+import os
+import re
 from datetime import date, timedelta
 from pathlib import Path
+from uuid import UUID
 
+from app import cloud
 from app.models import (
     Book,
     ChapterDraft,
@@ -17,7 +21,24 @@ from app.models import (
     ThemeMode,
 )
 
-STORE_PATH = Path("data/store.json")
+STORE_PATH = Path(os.environ.get("INKREALM_STORE_PATH", "data/store.json"))
+USER_STORE_DIR = Path(os.environ.get("INKREALM_USER_STORE_DIR", "data/user_stores"))
+
+
+def _valid_cloud_workspace_id(workspace_id: str) -> bool:
+    try:
+        UUID(workspace_id)
+    except ValueError:
+        return False
+    return True
+
+
+def _store_path(workspace_id: str | None) -> Path:
+    if workspace_id is None or workspace_id == "legacy":
+        return STORE_PATH
+    if not re.fullmatch(r"[0-9a-f]{32}", workspace_id):
+        raise ValueError("Invalid workspace identifier.")
+    return USER_STORE_DIR / f"{workspace_id}.json"
 
 
 def _default_data() -> dict:
@@ -108,13 +129,22 @@ def _default_data() -> dict:
     }
 
 
-def load_store():
-    if not STORE_PATH.exists():
-        STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        raw = _default_data()
-        STORE_PATH.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+def load_store(workspace_id: str | None = None):
+    if cloud.is_enabled() and workspace_id not in (None, "legacy"):
+        if not _valid_cloud_workspace_id(workspace_id):
+            raise ValueError("Invalid workspace identifier.")
+        raw = cloud.load_workspace(workspace_id)
+        if raw is None:
+            raw = _default_data()
+            cloud.save_workspace(workspace_id, raw)
     else:
-        raw = json.loads(STORE_PATH.read_text(encoding="utf-8"))
+        store_path = _store_path(workspace_id)
+        if not store_path.exists():
+            store_path.parent.mkdir(parents=True, exist_ok=True)
+            raw = _default_data()
+            store_path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+        else:
+            raw = json.loads(store_path.read_text(encoding="utf-8"))
 
     try:
         theme = ThemeMode(raw.get("theme", ThemeMode.PRESSROOM.value))
@@ -177,8 +207,9 @@ def save_store(
     sticky_notes: list[StickyNote],
     writing_streak_days: list[str],
     soundtracks: dict[str, Soundtrack],
+    *,
+    workspace_id: str | None = None,
 ) -> None:
-    STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "theme": theme.value,
         "active_role": active_role.value,
@@ -193,4 +224,11 @@ def save_store(
         "writing_streak_days": sorted(set(writing_streak_days)),
         "soundtracks": {k: v.model_dump(mode="json") for k, v in soundtracks.items()},
     }
-    STORE_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    if cloud.is_enabled() and workspace_id not in (None, "legacy"):
+        if not _valid_cloud_workspace_id(workspace_id):
+            raise ValueError("Invalid workspace identifier.")
+        cloud.save_workspace(workspace_id, payload)
+        return
+    store_path = _store_path(workspace_id)
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    store_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

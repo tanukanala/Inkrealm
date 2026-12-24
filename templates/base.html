@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,400;0,600;1,400&family=Caveat:wght@500;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;600&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Literata:ital,wght@0,400;0,600;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Nunito:wght@400;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@400;600&family=Space+Mono:wght@400;700&family=Spectral:ital,wght@0,400;0,600;1,400&family=Work+Sans:wght@400;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/styles.css?v=20261222-5" />
   </head>
   <body>
     <header class="topbar">
@@ -20,18 +20,34 @@
           <a href="/reader" class="nav-link {% if page_key == 'reader' %}active{% endif %}">Reader Hub</a>
           <a href="/author" class="nav-link {% if page_key == 'author' %}active{% endif %}">Author Studio</a>
           <a href="/artist" class="nav-link {% if page_key == 'artist' %}active{% endif %}">Cover Artist</a>
-          <a href="/login" class="nav-link {% if page_key == 'login' %}active{% endif %}">Switch Role</a>
+          {% if not account %}
+            <a href="/login" class="nav-link {% if page_key == 'login' %}active{% endif %}">Sign in</a>
+          {% endif %}
         </nav>
       </div>
       <div class="header-actions">
-        <form method="post" action="/theme" class="theme-switcher">
-          <label for="theme-select">Theme</label>
-          <select id="theme-select" name="theme" onchange="this.form.submit()">
-            {% for value, label in themes %}
-              <option value="{{ value }}" {% if theme == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </form>
+        {% if account %}
+          <span class="account-name">{{ account.display_name }}</span>
+          <form method="post" action="/role" class="theme-switcher role-switcher">
+            <label for="role-select">Workspace</label>
+            <select id="role-select" name="role" onchange="this.form.submit()">
+              <option value="author" {% if active_role == 'author' %}selected{% endif %}>Author</option>
+              <option value="reader" {% if active_role == 'reader' %}selected{% endif %}>Reader</option>
+              <option value="artist" {% if active_role == 'artist' %}selected{% endif %}>Cover Artist</option>
+            </select>
+          </form>
+          <form method="post" action="/logout">
+            <button type="submit" class="quiet-button">Sign out</button>
+          </form>
+          <form method="post" action="/theme" class="theme-switcher">
+            <label for="theme-select">Theme</label>
+            <select id="theme-select" name="theme" onchange="this.form.submit()">
+              {% for value, label in themes %}
+                <option value="{{ value }}" {% if theme == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        {% endif %}
       </div>
     </header>
 

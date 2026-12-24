@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Privacy · Inkrealm{% endblock %}
+{% block content %}
+  <section class="card privacy-policy">
+    <h1>Inkrealm privacy notice</h1>
+    <p class="muted">This notice describes the Pinterest connection used by Inkrealm.</p>
+
+    <h2>Pinterest information</h2>
+    <p>
+      When you choose to connect Pinterest, Inkrealm requests only the
+      <code>boards:read</code> and <code>pins:read</code> permissions. Search results,
+      board names, and board Pins are requested from Pinterest when you ask to see them.
+      Inkrealm does not save, cache, or reuse Pinterest API content.
+    </p>
+    <p>
+      Pins shown in Inkrealm link to their original Pinterest Pin. Pinterest may receive
+      normal browser connection information when its images or pages are opened.
+    </p>
+
+    <h2>Authorization and cookies</h2>
+    <p>
+      Pinterest handles sign-in and consent; Inkrealm never asks for your Pinterest
+      password. The OAuth access and refresh tokens are held in server memory only, are
+      not written to the Inkrealm data store, and are discarded when you disconnect or the
+      application process stops. An HTTP-only cookie holds an opaque session identifier.
+      Disconnecting asks Pinterest to revoke both tokens and clears the local session.
+    </p>
+
+    <h2>Inkrealm account and workspace data</h2>
+    <p>
+      In local development, accounts, community posts, and workspaces are stored in local
+      SQLite and JSON files. When configured for hosted use, Supabase Auth manages account
+      credentials and Supabase PostgreSQL stores workspace data, community posts, and
+      replies. Pinterest content is not saved in either mode.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Before requesting Pinterest API access for a deployed service, publish this notice
+      at a stable public URL and replace this section with the operator's contact
+      information.
+    </p>
+  </section>
+{% endblock %}

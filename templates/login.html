@@ -1,24 +1,65 @@
 {% extends "base.html" %}
 {% block content %}
-  <section class="card narrow">
-    <h2>Choose Your Workspace</h2>
-    <p class="muted">
-      Passwords, accounts, and reader-author snippet chat are paused until the backend stage.
-      Pick a page below to enter directly.
-    </p>
-    <form method="post" action="/role" class="role-grid">
-      <button type="submit" name="role" value="reader" class="role-card">
-        <strong>Reader</strong>
-        <span>Physical drag-and-drop TBR &amp; Read shelves</span>
-      </button>
-      <button type="submit" name="role" value="author" class="role-card">
-        <strong>Author</strong>
-        <span>Chapters, fonts &amp; name generators</span>
-      </button>
-      <button type="submit" name="role" value="artist" class="role-card">
-        <strong>Cover Artist</strong>
-        <span>Jacket pitches, palettes &amp; artist credits</span>
-      </button>
-    </form>
+  <section class="card account-welcome">
+    <p class="eyebrow">Your creative home</p>
+    <h1>Welcome to Inkrealm</h1>
+    <p class="muted">Sign in or create one account, then choose the workspace you want to visit.</p>
   </section>
+
+  {% if login_error %}
+    <p class="account-error" role="alert">
+      {% if login_error == "invalid-login" %}
+        Email or password was not recognized.
+      {% elif login_error == "password-mismatch" %}
+        The passwords did not match.
+      {% elif login_error == "account-exists" %}
+        An account with that email already exists. Sign in instead.
+      {% elif login_error == "verification-sent" %}
+        Check your email for a verification link before signing in.
+      {% elif login_error == "invalid-signup" %}
+        We couldn't create that account. Check your details or try signing in.
+      {% else %}
+        Check your details and try again.
+      {% endif %}
+    </p>
+  {% endif %}
+  {% if email_verified %}
+    <p class="account-success" role="status">Your email is verified. You can now sign in.</p>
+  {% endif %}
+
+  <div class="account-forms">
+    <section class="card">
+      <h2>Sign in</h2>
+      <form method="post" action="/login" class="stack">
+        <label>Email <input type="email" name="email" autocomplete="email" required /></label>
+        <label>Password <input type="password" name="password" autocomplete="current-password" required /></label>
+        <label>Open workspace
+          <select name="role" required>
+            <option value="author">Author</option>
+            <option value="reader">Reader</option>
+            <option value="artist">Cover Artist</option>
+          </select>
+        </label>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Create an account</h2>
+      <form method="post" action="/signup" class="stack">
+        <label>Display name <input type="text" name="display_name" autocomplete="name" maxlength="60" required /></label>
+        <label>Email <input type="email" name="email" autocomplete="email" maxlength="254" required /></label>
+        <label>Password <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256" required /></label>
+        <label>Confirm password <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="256" required /></label>
+        <label>Start in
+          <select name="role" required>
+            <option value="author">Author</option>
+            <option value="reader">Reader</option>
+            <option value="artist">Cover Artist</option>
+          </select>
+        </label>
+        <button type="submit">Create account</button>
+      </form>
+    </section>
+  </div>
 {% endblock %}
